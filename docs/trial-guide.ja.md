@@ -1,15 +1,15 @@
 # 社内環境での試用手順(SQL Server / Oracle)
 
-社内の SQL Server / Oracle と実際のアプリで ashiato を動かし、業務で使えるかを確かめるための手順です。社内ネットワークの PC で、上から順に進めてください。最後に、結果を報告するための書式があります。
+社内の SQL Server / Oracle と実際のアプリで tazuna-db を動かし、業務で使えるかを確かめるための手順です。社内ネットワークの PC で、上から順に進めてください。最後に、結果を報告するための書式があります。
 
 > **データの扱い**
-> ashiato が読んだ行の値、画面リプレイ、画面録画は、すべてこの PC の中(セッションファイルと同じフォルダー)に保存され、外部には送られません。レコーダーは `127.0.0.1` でだけ待ち受けるので、ほかの PC からも見えません。
+> tazuna-db が読んだ行の値、画面リプレイ、画面録画は、すべてこの PC の中(セッションファイルと同じフォルダー)に保存され、外部には送られません。レコーダーは `127.0.0.1` でだけ待ち受けるので、ほかの PC からも見えません。
 > 結果を報告するときも、行の値・接続 URL・パスワード・セッションファイル・録画は貼らないでください([8. 結果の報告](#8-結果の報告))。
 
 ## 目次
 
 1. [事前に確認しておくこと](#1-事前に確認しておくこと)
-2. [ashiato を用意する](#2-ashiato-を用意する)
+2. [tazuna-db を用意する](#2-tazuna-db-を用意する)
 3. [DB への接続を確かめる](#3-db-への接続を確かめる)
 4. [手動チェックポイントで記録する(どのアプリでも)](#4-手動チェックポイントで記録するどのアプリでも)
 5. [Vite の画面・WebView2 アプリで自動記録する](#5-vite-の画面webview2-アプリで自動記録する)
@@ -40,30 +40,30 @@
 
   ```sql
   -- SQL Server 認証のログイン(Windows 認証は未対応です。下の「注」を参照)
-  CREATE LOGIN ashiato_ro WITH PASSWORD = '********';
+  CREATE LOGIN tazuna_ro WITH PASSWORD = '********';
   USE SalesDev;  -- 対象の DB
-  CREATE USER ashiato_ro FOR LOGIN ashiato_ro;
+  CREATE USER tazuna_ro FOR LOGIN tazuna_ro;
   -- 対象のテーブルだけ読めるようにする場合
-  GRANT SELECT ON dbo.Orders TO ashiato_ro;
-  GRANT SELECT ON dbo.OrderDetails TO ashiato_ro;
-  GRANT SELECT ON dbo.Stock TO ashiato_ro;
+  GRANT SELECT ON dbo.Orders TO tazuna_ro;
+  GRANT SELECT ON dbo.OrderDetails TO tazuna_ro;
+  GRANT SELECT ON dbo.Stock TO tazuna_ro;
   -- DB のテーブルをすべて読めるようにする場合は、代わりにこちら
-  -- ALTER ROLE db_datareader ADD MEMBER ashiato_ro;
+  -- ALTER ROLE db_datareader ADD MEMBER tazuna_ro;
   ```
 
   Oracle:
 
   ```sql
-  CREATE USER ashiato_ro IDENTIFIED BY "********";
-  GRANT CREATE SESSION TO ashiato_ro;
+  CREATE USER tazuna_ro IDENTIFIED BY "********";
+  GRANT CREATE SESSION TO tazuna_ro;
   -- 対象のテーブルごとに
-  GRANT SELECT ON APP_OWNER.ORDERS TO ashiato_ro;
-  GRANT SELECT ON APP_OWNER.STOCK TO ashiato_ro;
+  GRANT SELECT ON APP_OWNER.ORDERS TO tazuna_ro;
+  GRANT SELECT ON APP_OWNER.STOCK TO tazuna_ro;
   ```
 
-  記録中にアプリが作るテーブル(作業用テーブルなど)も見たい場合、テーブルごとの `GRANT` では足りません(あとから作られたテーブルには権限が付かないため)。SQL Server は上の `db_datareader`(または `GRANT SELECT ON SCHEMA::dbo TO ashiato_ro;`)を、Oracle は `GRANT READ ANY TABLE ON SCHEMA APP_OWNER TO ashiato_ro;`(23ai 以降)か `GRANT READ ANY TABLE TO ashiato_ro;`(12.1.0.2 以降。全スキーマのテーブルが読める権限です)を依頼します。
+  記録中にアプリが作るテーブル(作業用テーブルなど)も見たい場合、テーブルごとの `GRANT` では足りません(あとから作られたテーブルには権限が付かないため)。SQL Server は上の `db_datareader`(または `GRANT SELECT ON SCHEMA::dbo TO tazuna_ro;`)を、Oracle は `GRANT READ ANY TABLE ON SCHEMA APP_OWNER TO tazuna_ro;`(23ai 以降)か `GRANT READ ANY TABLE TO tazuna_ro;`(12.1.0.2 以降。全スキーマのテーブルが読める権限です)を依頼します。
 
-  ashiato が使うのは `SELECT` だけです。トリガーの作成、CDC、DB の設定変更は不要で、依頼する必要もありません。
+  tazuna-db が使うのは `SELECT` だけです。トリガーの作成、CDC、DB の設定変更は不要で、依頼する必要もありません。
 
 - [ ] **接続情報**を控えておきます
   - SQL Server: ホスト名、ポート番号(既定は 1433)、名前付きインスタンスならインスタンス名、DB 名
@@ -73,7 +73,7 @@
   - Oracle: **12.1 以降**が必要です。11g 以前には接続できません
 
 > **注:SQL Server の認証方式**
-> 今の ashiato は、SQL Server には **SQL Server 認証**(ユーザー名とパスワード)でしか接続できません。Windows 認証しか許可されていない場合は接続できないので、試用の前に知らせてください。ドメインのアカウントとパスワードで接続する方式(NTLM)なら追加できます。
+> 今の tazuna-db は、SQL Server には **SQL Server 認証**(ユーザー名とパスワード)でしか接続できません。Windows 認証しか許可されていない場合は接続できないので、試用の前に知らせてください。ドメインのアカウントとパスワードで接続する方式(NTLM)なら追加できます。
 
 > **注:Oracle の接続方式**
 > Oracle には Thin モード(Oracle Instant Client のインストールが不要な方式)で接続します。DB 側でネットワーク暗号化(Native Network Encryption)が必須になっている場合や、古い方式(10G)のパスワードのアカウントでは接続できません。その場合は、URL に `&client=thick` を付けると Thick モード(Oracle Instant Client を使う方式)で接続できます。PC に Oracle Instant Client(または Oracle Client)が必要です。エラーと対処は [7. 困ったとき](#7-困ったとき) にあります。
@@ -96,32 +96,32 @@
 
 ---
 
-## 2. ashiato を用意する
+## 2. tazuna-db を用意する
 
 ### 2-1. 作業フォルダーにインストールする
 
-アプリとは別の作業フォルダーを作り、ashiato と DB のドライバーを npm から入れます。アプリ本体には手を入れません(5 章で自動記録を試すときだけ、アプリにも入れます)。
+アプリとは別の作業フォルダーを作り、tazuna-db と DB のドライバーを npm から入れます。アプリ本体には手を入れません(5 章で自動記録を試すときだけ、アプリにも入れます)。
 
 ```powershell
-mkdir C:\ashiato-trial
-cd C:\ashiato-trial
+mkdir C:\tazuna-db-trial
+cd C:\tazuna-db-trial
 npm init -y
-npm install -D ashiato mssql oracledb   # 使う DB のドライバーだけでも構いません
-npx ashiato --version                   # 報告用に、版数を控えておく
-npx ashiato --help
+npm install -D @tazuna/db mssql oracledb   # 使う DB のドライバーだけでも構いません
+npx tazuna-db --version                   # 報告用に、版数を控えておく
+npx tazuna-db --help
 ```
 
-`ashiato — record what your app changes in the database` から始まる説明(`Usage:` を含む)が表示されれば準備完了です。
+`tazuna-db — record what your app changes in the database` から始まる説明(`Usage:` を含む)が表示されれば準備完了です。
 
 > PowerShell で「このシステムではスクリプトの実行が無効になっている」と出て `npx` が動かない場合は、`npx` の代わりに `npx.cmd` と入力するか、コマンドプロンプト(cmd)で実行してください。
 
-### 2-2. 社内のレジストリから ashiato を取得できない場合
+### 2-2. 社内のレジストリから tazuna-db を取得できない場合
 
-社内レジストリが承認済みのパッケージしか置かない場合などは、パッケージファイル(`ashiato-<版数>.tgz`)から入れます。
+社内レジストリが承認済みのパッケージしか置かない場合などは、パッケージファイル(`tazuna-db-<版数>.tgz`)から入れます。
 
-1. 社外の PC で `npm pack ashiato` を実行すると、そのフォルダーに `ashiato-<版数>.tgz` ができます
+1. 社外の PC で `npm pack @tazuna/db` を実行すると、そのフォルダーに `tazuna-db-<版数>.tgz` ができます
 2. 社内のルールに沿って、そのファイルをこの PC にコピーします
-3. 2-1 の `npm install` を `npm install -D C:\path\to\ashiato-<版数>.tgz mssql oracledb` に置き換えて実行します
+3. 2-1 の `npm install` を `npm install -D C:\path\to\tazuna-db-<版数>.tgz mssql oracledb` に置き換えて実行します
 
 ---
 
@@ -131,11 +131,11 @@ npx ashiato --help
 
 | DB | 接続 URL の例 |
 | --- | --- |
-| SQL Server | `mssql://ashiato_ro:パスワード@db-dev01:1433/SalesDev` |
-| SQL Server(名前付きインスタンス) | `mssql://ashiato_ro:パスワード@db-dev01/SalesDev?instance=DEV` |
-| SQL Server(通信の暗号化が必須の場合) | `mssql://ashiato_ro:パスワード@db-dev01:1433/SalesDev?encrypt=true` |
-| Oracle | `oracle://ashiato_ro:パスワード@ora-dev01:1521/DEVPDB?schema=APP_OWNER` |
-| Oracle(Thick モード) | `oracle://ashiato_ro:パスワード@ora-dev01:1521/DEVPDB?schema=APP_OWNER&client=thick&libDir=C:\oracle\instantclient_19_25` |
+| SQL Server | `mssql://tazuna_ro:パスワード@db-dev01:1433/SalesDev` |
+| SQL Server(名前付きインスタンス) | `mssql://tazuna_ro:パスワード@db-dev01/SalesDev?instance=DEV` |
+| SQL Server(通信の暗号化が必須の場合) | `mssql://tazuna_ro:パスワード@db-dev01:1433/SalesDev?encrypt=true` |
+| Oracle | `oracle://tazuna_ro:パスワード@ora-dev01:1521/DEVPDB?schema=APP_OWNER` |
+| Oracle(Thick モード) | `oracle://tazuna_ro:パスワード@ora-dev01:1521/DEVPDB?schema=APP_OWNER&client=thick&libDir=C:\oracle\instantclient_19_25` |
 
 - パスワードなどに記号が入っているときは、URL 用の書き方に置き換えます。例:`p@ss#1` → `p%40ss%231`
 
@@ -149,18 +149,18 @@ npx ashiato --help
 - **Oracle の Thick モード**:`client=thick` を付けると、Oracle Instant Client を使って接続します。`libDir=` には Instant Client のフォルダー(`oci.dll` のあるフォルダー)を指定します。`PATH` に入っていれば省けます。Thin モードで `NJS-116` / `NJS-533` / `NJS-138` が出るときに使います
 - 1 回の記録で対象にできるのは、SQL Server は 1 つの DB(その中のすべてのスキーマ)、Oracle は 1 つのスキーマです
 
-URL を毎回入力しなくて済むように、環境変数 `ASHIATO_DB_URL` に入れておきます。`--db` を省くと、この値が使われます。PowerShell では `'` で囲むと、`&` や `%` などの記号がそのまま渡ります。PowerShell の画面を閉じると消えます。
+URL を毎回入力しなくて済むように、環境変数 `TAZUNA_DB_URL` に入れておきます。`--db` を省くと、この値が使われます。PowerShell では `'` で囲むと、`&` や `%` などの記号がそのまま渡ります。PowerShell の画面を閉じると消えます。
 
 ```powershell
-$env:ASHIATO_DB_URL = 'mssql://ashiato_ro:p%40ss%231@db-dev01:1433/SalesDev'
+$env:TAZUNA_DB_URL = 'mssql://tazuna_ro:p%40ss%231@db-dev01:1433/SalesDev'
 ```
 
-コマンドプロンプトの場合は、全体を `"` で囲みます:`set "ASHIATO_DB_URL=mssql://..."`
+コマンドプロンプトの場合は、全体を `"` で囲みます:`set "TAZUNA_DB_URL=mssql://..."`
 
 ### 3-2. テーブルの一覧を出す
 
 ```powershell
-npx ashiato tables
+npx tazuna-db tables
 ```
 
 ```
@@ -182,10 +182,10 @@ dbo.WorkLog                                     100 rows  key: (none)
 AI エージェントは使えず、チャット(Copilot Chat など)だけが使える場合の DB 確認です。テーブル定義をチャットに渡し、チャットが書いた SELECT を手元で実行して、結果を貼り返します。
 
 ```powershell
-npx ashiato schema --tables "Orders,OrderDetails"   # docs\db\schema.md に書き出します(行の値は入りません)
+npx tazuna-db schema --tables "Orders,OrderDetails"   # docs\db\schema.md に書き出します(行の値は入りません)
 mkdir checks
 notepad checks\check.sql                            # チャットが書いた SELECT を保存します
-npx ashiato query checks\check.sql                  # 結果がクリップボードに入ります。チャットに貼ります
+npx tazuna-db query checks\check.sql                  # 結果がクリップボードに入ります。チャットに貼ります
 ```
 
 確認すること:
@@ -207,12 +207,12 @@ npx ashiato query checks\check.sql                  # 結果がクリップボ�
 `--tables` に、試したい画面が使うテーブルを指定します(最初は数テーブルから始めるのがおすすめです)。更新日時や更新者のように、操作のたびに必ず変わる列は `--ignore-columns` で比較から外すと、本当の変更だけが見やすくなります。
 
 ```powershell
-cd C:\ashiato-trial
-npx ashiato record --tables "dbo.Orders,dbo.OrderDetails,dbo.Stock" --ignore-columns "UpdatedAt,UpdatedBy"
+cd C:\tazuna-db-trial
+npx tazuna-db record --tables "dbo.Orders,dbo.OrderDetails,dbo.Stock" --ignore-columns "UpdatedAt,UpdatedBy"
 ```
 
 - **カンマ区切りの値は必ず `"` で囲んでください。** PowerShell で囲まずに書くと、`npx` を通したときにカンマが空白に変わり、正しく渡りません
-- テーブル名は `npx ashiato tables` の表示どおりに書きます(`Orders` のように名前だけでも構いません。大文字と小文字は区別しません)
+- テーブル名は `npx tazuna-db tables` の表示どおりに書きます(`Orders` のように名前だけでも構いません。大文字と小文字は区別しません)
 - `--ignore-columns` は、監視するすべてのテーブルに共通の列名です
 - 記録中に作られたテーブル(アプリが実行中に作る作業用テーブルなど)も、作られたあとの最初のチェックポイントから監視します。そのステップには **New** と出て、中の行が追加として表示されます。削除されたテーブルは **Gone** と一度だけ出ます。ただし `--tables` に書く名前は記録を始めるときに存在している必要があるので、作業用テーブルも見たいときは `--tables` を付けずに記録します。また、参照専用ユーザーがそのテーブルを読める必要があります([1. 事前に確認しておくこと](#1-事前に確認しておくこと)の DB)
 
@@ -258,11 +258,11 @@ Press Enter for a checkpoint (optionally type a label first). Ctrl+C to stop.
 ### 4-4. 終える・見返す
 
 - ターミナルで **Ctrl+C** を押すと終了します。「バッチ ジョブを終了しますか (Y/N)?」と出たら `Y` を押します。セッションは区切るたびに保存されているので、途中で止まっても記録は残ります
-- 保存先は、作業フォルダーの `.ashiato\sessions\` です。`<開始日時>.json` がセッション、`<開始日時>.video-1.webm` などが録画、`<開始日時>.replay.ndjson` が画面リプレイ(5 章)です。開始日時は UTC(日本時間の 9 時間前)で、例えば日本時間 10:23 に始めると `2026-10-11T01-23-45-678Z.json` のようになります
+- 保存先は、作業フォルダーの `.tazuna-db\sessions\` です。`<開始日時>.json` がセッション、`<開始日時>.video-1.webm` などが録画、`<開始日時>.replay.ndjson` が画面リプレイ(5 章)です。開始日時は UTC(日本時間の 9 時間前)で、例えば日本時間 10:23 に始めると `2026-10-11T01-23-45-678Z.json` のようになります
 - 見返すときは、レコーダーを止めてから次のコマンドを実行し、<http://127.0.0.1:4100> を開きます(記録中に見返すなら `--port 4101` を付けます)
 
   ```powershell
-  npx ashiato show .ashiato\sessions\<ファイル名>.json
+  npx tazuna-db show .tazuna-db\sessions\<ファイル名>.json
   ```
 
 ### 4-5. AI チャットの手順どおりに操作して照合する(任意)
@@ -281,7 +281,7 @@ Press Enter for a checkpoint (optionally type a label first). Ctrl+C to stop.
 ```
 
 ```powershell
-npx ashiato verify checks\受注登録.verify.md --tables "Orders,OrderDetails,Stock"
+npx tazuna-db verify checks\受注登録.verify.md --tables "Orders,OrderDetails,Stock"
 ```
 
 - 手順が表示されたら、アプリで操作してから Enter を押します。画面に出たことをメモしたいときは、入力してから Enter を押します
@@ -302,22 +302,22 @@ npx ashiato verify checks\受注登録.verify.md --tables "Orders,OrderDetails,S
 
 Vite で作った画面なら、ボタンのクリックなど通信を伴う操作ごとに、自動で区切りが入ります(操作の前と後に 1 回ずつチェックポイントを取ります)。ステップには、押したボタンと送った通信(fetch / XHR の URL、WebView2 の `postMessage` の `method`)が表示されます。操作の前後の画面を再生する画面リプレイも使えます。
 
-### 5-1. アプリに ashiato を入れる(試用用のブランチで)
+### 5-1. アプリに tazuna-db を入れる(試用用のブランチで)
 
 アプリのフロントエンドのフォルダー(`vite.config.ts` があるフォルダー)で実行します。
 
 ```powershell
-git switch -c try-ashiato                     # 試用用のブランチ
-npm install -D ashiato                        # yarn / pnpm のアプリは、それぞれの add コマンドで(2-2 の場合は tgz のパス)
+git switch -c try-tazuna-db                     # 試用用のブランチ
+npm install -D @tazuna/db                        # yarn / pnpm のアプリは、それぞれの add コマンドで(2-2 の場合は tgz のパス)
 ```
 
 `vite.config.ts`(または `vite.config.js`)にプラグインを追加します。
 
 ```ts
-import ashiato from "ashiato/vite";
+import tazunaDb from "@tazuna/db/vite";
 
 export default defineConfig({
-  plugins: [react(), ashiato()], // 開発サーバーのときだけ動き、本番ビルドには入りません
+  plugins: [react(), tazunaDb()], // 開発サーバーのときだけ動き、本番ビルドには入りません
 });
 ```
 
@@ -332,15 +332,15 @@ export default defineConfig({
 2. アプリのフロントエンドで、Vite の開発サーバーを起動します(`npm run dev` など)
 3. 画面を開きます
    - ブラウザで動く画面:開発サーバーの URL(例:<http://localhost:5173>)を開きます
-   - WebView2 アプリ:**Vite の開発サーバーの URL を読み込む設定**でアプリを起動します。ビルド済みのファイル(`dist`)を読み込む設定のままでは、ashiato は入りません
+   - WebView2 アプリ:**Vite の開発サーバーの URL を読み込む設定**でアプリを起動します。ビルド済みのファイル(`dist`)を読み込む設定のままでは、tazuna-db は入りません
 4. タイムライン <http://127.0.0.1:4100> を Edge か Chrome で開き、必要なら **● Record screen** で録画も始めます(WebView2 アプリなら、そのウィンドウを選びます)
 
-### 5-3. ashiato が入ったことを確かめる
+### 5-3. tazuna-db が入ったことを確かめる
 
 画面の開発者ツールを開き(ブラウザは F12。WebView2 は F12 か、右クリックのメニューから)、コンソールで次を入力します。
 
 ```js
-window.__ashiatoInstalled   // true と出れば入っています
+window.__tazunaDbInstalled   // true と出れば入っています
 ```
 
 WebView2 アプリでは、続けて次も確認します。
@@ -349,7 +349,7 @@ WebView2 アプリでは、続けて次も確認します。
 String(window.chrome.webview.postMessage).includes("[native code]")   // false と出れば、postMessage を追跡しています
 ```
 
-- コンソールに `[ashiato] recorder not reachable` と出る場合は、レコーダーが起動していないか、ポート番号が違います
+- コンソールに `[tazuna-db] recorder not reachable` と出る場合は、レコーダーが起動していないか、ポート番号が違います
 - アプリの設定で WebView2 の開発者ツールが無効になっている場合は、この確認は飛ばして、次の 5-4 の結果で判断します
 
 ### 5-4. 操作して確かめる
@@ -358,7 +358,7 @@ String(window.chrome.webview.postMessage).includes("[native code]")   // false �
 - 1 回の操作が 1 つのステップになっているか、変わった行が正しいかを確認します
 - **`outside actions`** というステップは、操作と関係なく変わった行です(ほかの人、バッチ、アプリの定期処理による変更)
 - **自分の操作による変更が `outside actions` や別のステップに入ってしまう場合**は、次のどちらかです。どの操作で起きたかを報告してください
-  - その操作の通信を ashiato が追跡できていない(postMessage の形が違う、など)
+  - その操作の通信を tazuna-db が追跡できていない(postMessage の形が違う、など)
   - 操作の前のチェックポイントが 5 秒以内に終わらなかった。このときは通信を先に送るので、変更が前のステップに入ることがあります。`--tables` を絞るか、プラグインの `syncTimeoutMs` を延ばします
 - 通信を伴わないクリックはステップになりません。fetch / XHR の GET だけの操作(検索など)も、何も変わらなければステップになりません。postMessage を送った操作は、何も変わらなくても「変更なし」のステップになります。左上の **Hide steps without changes** で隠せます
 - ステップを選ぶと、**Screen** 欄にそのときの画面が表示されます。**▶ Play this action** で、操作の直前からチェックポイントまでを再生します
@@ -367,11 +367,11 @@ String(window.chrome.webview.postMessage).includes("[native code]")   // false �
 
 | 設定 | 使う場面 |
 | --- | --- |
-| `ashiato({ replay: { maskAllInputs: true } })` | 入力した値を画面リプレイに残したくないとき(パスワード欄は設定しなくても常に伏せ字です) |
-| `ashiato({ recorder: "http://127.0.0.1:4101" })` | レコーダーを `--port 4101` で起動したとき |
-| `ashiato({ ignore: ["/api/poll"] })` | 定期的に通信する URL(ポーリング)があるとき。その通信のたびにチェックポイントを取らなくなるので、ステップがなかなか追加されない問題と、DB の負荷の両方が減ります |
-| `ashiato({ oneWayMs: 2000 })` | `id` のない postMessage のあと、C# 側の処理が 0.5 秒で終わらないとき |
-| `ashiato({ syncTimeoutMs: 15000 })` | 操作の前のチェックポイントが 5 秒を超え、変更が前のステップに入ってしまうとき(その分、通信が待たされます) |
+| `tazunaDb({ replay: { maskAllInputs: true } })` | 入力した値を画面リプレイに残したくないとき(パスワード欄は設定しなくても常に伏せ字です) |
+| `tazunaDb({ recorder: "http://127.0.0.1:4101" })` | レコーダーを `--port 4101` で起動したとき |
+| `tazunaDb({ ignore: ["/api/poll"] })` | 定期的に通信する URL(ポーリング)があるとき。その通信のたびにチェックポイントを取らなくなるので、ステップがなかなか追加されない問題と、DB の負荷の両方が減ります |
+| `tazunaDb({ oneWayMs: 2000 })` | `id` のない postMessage のあと、C# 側の処理が 0.5 秒で終わらないとき |
+| `tazunaDb({ syncTimeoutMs: 15000 })` | 操作の前のチェックポイントが 5 秒を超え、変更が前のステップに入ってしまうとき(その分、通信が待たされます) |
 
 ---
 
@@ -381,7 +381,7 @@ String(window.chrome.webview.postMessage).includes("[native code]")   // false �
 
 | # | 確認すること | 見るところ |
 | --- | --- | --- |
-| 1 | 参照専用ユーザーで接続できる | `npx ashiato tables` がテーブルの一覧を出す |
+| 1 | 参照専用ユーザーで接続できる | `npx tazuna-db tables` がテーブルの一覧を出す |
 | 2 | 追加・更新・削除が正しく出る | 操作で変わるはずの行と、ステップの `+` `~` `-` を見比べる |
 | 3 | 数値が正確 | 桁の多い金額や ID(SQL Server の `decimal` / `numeric` / `money`、Oracle の `NUMBER`)が丸められていない |
 | 4 | 日付・時刻が正確 | 秒以下の桁まで合っている(注 1) |
@@ -418,7 +418,7 @@ String(window.chrome.webview.postMessage).includes("[native code]")   // false �
 | `Cannot open database "..." requested by the login`(SQL Server) | DB 名が違うか、その DB にユーザーが作られていません(`CREATE USER`) |
 | TLS / SSL に関するエラー(SQL Server) | 古い SQL Server(TLS 1.2 に未対応のもの)で起きることがあります。エラーの全文を報告してください |
 | `ORA-01017`(Oracle) | ユーザー名かパスワードが違います |
-| `ORA-28001`(Oracle) | パスワードの期限が切れています。ashiato からは変更できないので、SQL*Plus などで変更するか、DBA に依頼します |
+| `ORA-28001`(Oracle) | パスワードの期限が切れています。tazuna-db からは変更できないので、SQL*Plus などで変更するか、DBA に依頼します |
 | `ORA-01045`(Oracle) | `CREATE SESSION` 権限がありません |
 | `NJS-503` / `NJS-510` / `NJS-511`(Oracle) | DB に届いていません。ホスト名、ポート番号、ファイアウォールを確認します |
 | `NJS-138`(Oracle) | DB が 11g 以前で、Thin モードでは接続できません。URL に `&client=thick` を付けて Thick モードで接続します([3-1](#3-1-接続-url-を作る)) |
@@ -428,17 +428,17 @@ String(window.chrome.webview.postMessage).includes("[native code]")   // false �
 | `query` で `Nothing was run: ...` | SELECT だけではない文があるため、1 文も実行していません。クリップボードに入った理由をチャットに貼り、書き直してもらいます |
 | `verify` で `Nothing was checked: ...` | 手順ファイルの書き方が違うか、ないテーブルを書いています。何も照合していません。クリップボードに入った直すべき点をチャットに貼り、書き直してもらいます(`--tables` で絞っている場合は、手順ファイルのテーブルも含めます) |
 | `NJS-518`(Oracle。`Service ... is not registered with the listener`) | サービス名が違います。tnsnames.ora の `SERVICE_NAME` を使います |
-| `Tables not found: ...`(または `--tables` なしで `Watching 0 table(s)`) | `--tables` のテーブル名が違うか、そのテーブルの SELECT 権限がないか、Oracle で `?schema=` を付けていません。`npx ashiato tables` の表示どおりに書き、全体を `"` で囲みます |
+| `Tables not found: ...`(または `--tables` なしで `Watching 0 table(s)`) | `--tables` のテーブル名が違うか、そのテーブルの SELECT 権限がないか、Oracle で `?schema=` を付けていません。`npx tazuna-db tables` の表示どおりに書き、全体を `"` で囲みます |
 | 記録中にアプリが作ったテーブルが出てこない | 参照専用ユーザーにそのテーブルを読む権限がありません(テーブルごとの `GRANT` では付きません。[1 章](#1-事前に確認しておくこと)の DB を参照)。`--tables` を付けている場合は、その名前のテーブルしか監視しません |
-| `npx ashiato tables` が途中でエラーになって止まる | 読めないテーブルが 1 つあると、一覧はそこで止まります。エラーの全文を報告し、`record` は `--tables` で読めるテーブルを指定して進めてください |
-| `Port 4100 is already in use` | 別の ashiato(またはほかのソフト)が使っています。`--port 4101` などに変えます。5 章ではプラグインにも `recorder` を指定します |
+| `npx tazuna-db tables` が途中でエラーになって止まる | 読めないテーブルが 1 つあると、一覧はそこで止まります。エラーの全文を報告し、`record` は `--tables` で読めるテーブルを指定して進めてください |
+| `Port 4100 is already in use` | 別の tazuna-db(またはほかのソフト)が使っています。`--port 4101` などに変えます。5 章ではプラグインにも `recorder` を指定します |
 | `skipped ... rows > --max-rows` | 10 万行を超えるテーブルです。必要なら `--max-rows 300000` のように上げます(行はメモリに持つので、様子を見ながら) |
 | `... is read in full at each checkpoint (...)` | 高速な読み込みが使えないテーブルです。動きますが、毎回全件読むので遅くなります。括弧の中の理由を報告してください |
 | ステップの所要時間が数秒以上かかる | `--tables` を絞ります。どのテーブルで遅いかを報告してください |
-| 5 章でステップがまったく追加されない | `window.__ashiatoInstalled` を確認します。ビルド済みのファイルを読み込んでいないか、コンソールに `[ashiato]` で始まる警告が出ていないかを見ます |
+| 5 章でステップがまったく追加されない | `window.__tazunaDbInstalled` を確認します。ビルド済みのファイルを読み込んでいないか、コンソールに `[tazuna-db]` で始まる警告が出ていないかを見ます |
 | 5 章でステップがなかなか追加されない | 短い間隔で通信し続ける URL(ポーリング)があると、操作が終わったと判断できません。その URL をプラグインの `ignore` に指定します |
 | **● Record screen** を押しても何も起きない(共有する画面を選ぶ画面が出ない) | 社内のポリシーで画面共有が禁止されている可能性があります。別のブラウザでも試し、だめなら報告してください |
-| 5 章で、postMessage の操作のステップが 30 秒たってから追加され、`no reply after 30s` と出る | C# からの返信を ashiato が対応づけられていません。返信に送ったときと同じ `id` が入っているか、返信に `method` が入っていないかを確認してください |
+| 5 章で、postMessage の操作のステップが 30 秒たってから追加され、`no reply after 30s` と出る | C# からの返信を tazuna-db が対応づけられていません。返信に送ったときと同じ `id` が入っているか、返信に `method` が入っていないかを確認してください |
 
 ---
 
@@ -453,7 +453,7 @@ String(window.chrome.webview.postMessage).includes("[native code]")   // false �
 ```
 ## 試用結果
 - 日付:
-- ashiato の版数(`npx ashiato --version`):
+- tazuna-db の版数(`npx tazuna-db --version`):
 - Node.js のバージョン:
 - DB:(例:SQL Server 2019 / Oracle 19c)
 - アプリの種類と試した範囲:(例:WPF + WebView2 + Vite、5 章まで)
@@ -465,4 +465,4 @@ String(window.chrome.webview.postMessage).includes("[native code]")   // false �
 - 使ってみて不便だった点・欲しい機能:
 ```
 
-試用が終わったら、作業フォルダーの `.ashiato\sessions\`(DB の値と画面の録画が入っています)は、社内のデータと同じ扱いで保管するか、不要なら削除してください。
+試用が終わったら、作業フォルダーの `.tazuna-db\sessions\`(DB の値と画面の録画が入っています)は、社内のデータと同じ扱いで保管するか、不要なら削除してください。

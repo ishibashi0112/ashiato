@@ -1,0 +1,27 @@
+{
+  "name": "tazuna-db",
+  "version": "0.4.0",
+  "description": "npx tazuna-db で @tazuna/db を使うためのパッケージ(@tazuna/db を呼ぶだけ)。The tazuna-db command of @tazuna/db, for npx.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ishibashi0112/ashiato.git",
+    "directory": "compat/tazuna-db"
+  },
+  "keywords": [
+    "tazuna"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "bin": {
+    "tazuna-db": "./cli.js"
+  },
+  "files": [
+    "cli.js"
+  ],
+  "dependencies": {
+    "@tazuna/db": "0.4.0"
+  }
+}

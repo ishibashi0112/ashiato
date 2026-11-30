@@ -1,6 +1,6 @@
 # AIチャットから E2E テストを作る(構想メモ)
 
-> 2026-10-15、「作るもの探し」プロジェクトでの検討から ashiato に引き継いだもの。ロードマップの 7。
+> 2026-10-15、「作るもの探し」プロジェクトでの検討から tazuna-db に引き継いだもの。ロードマップの 7。
 
 > 2026-10-15 実装済み(`pack`・`verify --auto`・`export-tests`・MCP の `pack` / `verify_auto`)。使い方は README の「AIチャットから E2E テスト」。この下は構想時のメモで、実装で決めたことと検証の結果を末尾に足した。
 
@@ -21,35 +21,35 @@ AIエージェントが使えない環境でも、チャット(Microsoft 365 Cop
 
 | 部品 | 場所 | この段階での役割 |
 |---|---|---|
-| `ashiato verify` と `*.verify.md` の形式 | `src/chat/verify.ts`, `verifyFile.ts` | チャットが書く手順ファイル。そのまま使う |
-| `ashiato schema` | `src/chat/schema.ts` | 材料の一部(テーブル定義) |
-| 記録セッション(操作 → 通信 → DB 変化) | `src/core`, `.ashiato/sessions` | 画面 → テーブルの対応表の元 |
+| `tazuna-db verify` と `*.verify.md` の形式 | `src/chat/verify.ts`, `verifyFile.ts` | チャットが書く手順ファイル。そのまま使う |
+| `tazuna-db schema` | `src/chat/schema.ts` | 材料の一部(テーブル定義) |
+| 記録セッション(操作 → 通信 → DB 変化) | `src/core`, `.tazuna-db/sessions` | 画面 → テーブルの対応表の元 |
 | `expectDbChanges()`・変更が落ち着くのを待つ watcher | `src/playwright`, `src/testing` | 自動実行時の DB 照合 |
 | 記録からのテスト生成 | `src/codegen/playwright.ts` | `.spec.ts` の書き出し |
 | MCP サーバー | `src/agent` | エージェントがある環境向けの入口 |
 
 ## 作るもの
 
-### 1. `ashiato pack`(仮):チャットに渡す材料を 1 ファイルに
+### 1. `tazuna-db pack`(仮):チャットに渡す材料を 1 ファイルに
 
 ```sh
-npx ashiato pack --db <url> --app http://localhost:5173 [--pages /orders,/orders/new] [--max-chars 100000] [--out docs/ashiato/pack.md]
+npx tazuna-db pack --db <url> --app http://localhost:5173 [--pages /orders,/orders/new] [--max-chars 100000] [--out docs/tazuna-db/pack.md]
 ```
 
 入れるもの(上から優先。`--max-chars` を超えたら下から削る):
 
 1. **チャットへの指示文**:出力は `verify.md` 形式、手順の書き方(下記の操作行)、値は材料にある実在のものから選ぶ、分からないことは推測せず「確認したいこと」に書く
 2. **画面一覧と各画面のアクセシビリティ木**:dev サーバーを Playwright で巡回し、`ariaSnapshot` を取る。ボタン名・項目のラベルがテキストで入るので、チャットが押すもの・入れる欄を正しい名前で書ける。これが一番効く部分(repomix のコードだけだと、画面に何があるかを推測で書いて外す)
-3. **画面 → 通信 → テーブルの対応表**:記録済みセッションから集計。「受注画面の『登録』→ `POST /api/orders` → ORDERS +1 行、STOCK 更新」。記録がない画面は空欄で、チャットに推測させるか、先に `ashiato record` で一周する
+3. **画面 → 通信 → テーブルの対応表**:記録済みセッションから集計。「受注画面の『登録』→ `POST /api/orders` → ORDERS +1 行、STOCK 更新」。記録がない画面は空欄で、チャットに推測させるか、先に `tazuna-db record` で一周する
 4. **テーブル定義**:`schema` と同じ内容
 5. **既存テストの一覧**:`tests/**/*.spec.ts` のタイトルだけ(重複を避ける)
 6. repomix などのコードは**任意**で後ろに結合(`--code repomix-output.xml`)。残りの文字数に入る分だけ
 
 テストに使える既存データ(「未出荷で在庫不足の注文」など)は、`query` で別に取ってチャットに貼る。pack には行の値を入れない(既存の方針どおり)。
 
-ログインが要るアプリ:`ashiato record` 中、または `pack --login` で一度人が操作して Playwright の `storageState` を保存し、巡回と自動実行で使う。
+ログインが要るアプリ:`tazuna-db record` 中、または `pack --login` で一度人が操作して Playwright の `storageState` を保存し、巡回と自動実行で使う。
 
-### 2. `ashiato verify --auto`:手順を Playwright が実行する
+### 2. `tazuna-db verify --auto`:手順を Playwright が実行する
 
 `verify.md` の各手順に、自由文の「すること」に加えて機械が実行できる**操作行**を書いてもらう:
 
@@ -78,10 +78,10 @@ npx ashiato pack --db <url> --app http://localhost:5173 [--pages /orders,/orders
 - 結果は今の `verify` と同じ Markdown に、NG の手順ごとに「見つからなかった要素と候補 / 期待した画面の文言と実際のアクセシビリティ木(該当部分)/ 期待した DB の変化と実際の差分」を加える。チャットに貼れば、どの行をどう直すかが分かる形にする(`problems` と同じ流儀)
 - 結果にはデータが入る:既存の `verify` と同じ注意書き(テスト用 DB で使う)
 
-### 3. `ashiato export-tests`(仮):安定した手順を Playwright のテストに
+### 3. `tazuna-db export-tests`(仮):安定した手順を Playwright のテストに
 
 ```sh
-npx ashiato export-tests checks/ --out tests/e2e/
+npx tazuna-db export-tests checks/ --out tests/e2e/
 ```
 
 `verify.md` の操作行と期待する DB の変化を `.spec.ts` にする(`src/codegen/playwright.ts` の生成を流用、`expectDbChanges` 付き)。以後は普通の Playwright テストとして CI で回る。`verify.md` を正にして生成し直すか、`.spec.ts` を正にして手で育てるかは使う側が選ぶ。
@@ -89,17 +89,17 @@ npx ashiato export-tests checks/ --out tests/e2e/
 ## 往復の流れ
 
 ```
-$ ashiato pack --db <url> --app http://localhost:5173
+$ tazuna-db pack --db <url> --app http://localhost:5173
   → チャットに貼る:「このアプリの意図を読み取り、主要なユースケースの検証手順を verify.md 形式で書いて」
   → チャットの出力を checks/*.verify.md に保存
-$ ashiato verify checks/ --db <url> --auto --app http://localhost:5173
+$ tazuna-db verify checks/ --db <url> --auto --app http://localhost:5173
   → 結果(クリップボード)をチャットに貼る → 直した verify.md を保存 → もう一度(2〜3 周)
-$ ashiato export-tests checks/ --out tests/e2e/
+$ tazuna-db export-tests checks/ --out tests/e2e/
 ```
 
 ## 決めごと(提案)
 
-- **チャットにはコードを書かせない。** Copilot チャットは実行できないので、生成コードのデバッグ往復が一番時間を食う。手順データなら ashiato 側で検証でき、誤りを「何行目をどう直すか」で返せる
+- **チャットにはコードを書かせない。** Copilot チャットは実行できないので、生成コードのデバッグ往復が一番時間を食う。手順データなら tazuna-db 側で検証でき、誤りを「何行目をどう直すか」で返せる
 - **ファイル往復を正にし、MCP はその上に乗せる。** エージェント(Claude Code など)がある環境では `pack` と `verify --auto` を MCP ツール(`src/agent/tools.ts`)として公開し、エージェントが自分で往復する。値を返す扱いは既存の `--share-values` に従う
 - 本番 DB では使わない前提は既存どおり
 
@@ -143,7 +143,7 @@ $ ashiato export-tests checks/ --out tests/e2e/
 
 ## 別の実行役の試行:tester-army/e2e(2026-10-17)
 
-`verify --auto` の決め打ちの操作行の代わりに、自然文の手順を AI が実行する [tester-army/e2e](https://github.com/tester-army/e2e) を使えるかを、[`examples/e2e-trial/`](../examples/e2e-trial/README.md) で確かめた(MacBook Air M5 24GB、Ollama の qwen3:4b、e2e 0.21)。同じテストの中で ashiato の `watchDb` が DB の変化を照合する。
+`verify --auto` の決め打ちの操作行の代わりに、自然文の手順を AI が実行する [tester-army/e2e](https://github.com/tester-army/e2e) を使えるかを、[`examples/e2e-trial/`](../examples/e2e-trial/README.md) で確かめた(MacBook Air M5 24GB、Ollama の qwen3:4b、e2e 0.21)。同じテストの中で tazuna-db の `watchDb` が DB の変化を照合する。
 
 - モデルなしの手順(ロケーター)は 0.8 秒で通る。`watchDb` は e2e のテストの中でそのまま使える
 - 「「保存」ボタンを押す」はモデルが毎回正しく押した(モデル 2 回、約 17 秒)

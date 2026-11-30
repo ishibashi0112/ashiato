@@ -1,4 +1,4 @@
-# ashiato
+# @tazuna/db (tazuna-db)
 
 **Record which rows your app inserts, updates and deletes — step by step, with read-only database access.**
 
@@ -6,13 +6,17 @@
 
 **English** | [日本語](#日本語)
 
+> **Formerly ashiato.** Renamed in 0.4.0 to go with [tazuna](https://github.com/ishibashi0112/tazuna): the package is `@tazuna/db` and the command is `tazuna-db`. Projects set up for ashiato keep working: `ASHIATO_*` environment variables are still read, recordings stay in `.ashiato/` while there is no `.tazuna-db/`, `test.use({ ashiato })` still works, and the `ashiato` package forwards here.
+>
+> **旧名 ashiato。** 0.4.0 で、組んで使う [tazuna](https://github.com/ishibashi0112/tazuna) に名前をそろえました。パッケージは `@tazuna/db`、コマンドは `tazuna-db` です。ashiato のときの設定はそのまま動きます(環境変数 `ASHIATO_*`、`.tazuna-db/` が無い間の `.ashiato/`、`test.use({ ashiato })`、`ashiato` パッケージは @tazuna/db を呼びます)。
+
 ![Timeline](docs/timeline.png)
 
 ---
 
 ## Why
 
-Checking that "Save" really wrote the right rows usually means a pile of hand-written `SELECT`s before and after every click. ashiato takes a snapshot of the tables you care about, and every time you take a checkpoint it shows exactly what changed since the last one.
+Checking that "Save" really wrote the right rows usually means a pile of hand-written `SELECT`s before and after every click. tazuna-db takes a snapshot of the tables you care about, and every time you take a checkpoint it shows exactly what changed since the last one.
 
 - **Read-only.** Only `SELECT` is used. No triggers, no CDC, no database setting changes.
 - **All major databases.** SQL Server, Oracle, PostgreSQL, MySQL / MariaDB, SQLite.
@@ -23,10 +27,10 @@ For an IT security review (what is sent where, dependencies, database access, fi
 ## Quick start
 
 ```sh
-npm install -D ashiato mssql   # plus the driver for your database: mssql | oracledb | pg | mysql2 (SQLite needs nothing)
+npm install -D @tazuna/db mssql   # plus the driver for your database: mssql | oracledb | pg | mysql2 (SQLite needs nothing)
 
-npx ashiato tables --db "mssql://user:pass@localhost:1433/devdb"
-npx ashiato record --db "mssql://user:pass@localhost:1433/devdb" --tables orders,stock --ignore-columns updated_at
+npx tazuna-db tables --db "mssql://user:pass@localhost:1433/devdb"
+npx tazuna-db record --db "mssql://user:pass@localhost:1433/devdb" --tables orders,stock --ignore-columns updated_at
 ```
 
 Then use your app. After each action, press **Enter** in the terminal (type a label first if you like) or click **Checkpoint** in the timeline at <http://127.0.0.1:4100>.
@@ -39,7 +43,7 @@ Then use your app. After each action, press **Enter** in the terminal (type a la
     ~ item_id=3  qty: 50 → 40
 ```
 
-Press **Ctrl+C** to stop. The session is saved in `.ashiato/sessions/`; open it again with `ashiato show <file>`.
+Press **Ctrl+C** to stop. The session is saved in `.tazuna-db/sessions/`; open it again with `tazuna-db show <file>`.
 
 ## Automatic checkpoints from your Vite app
 
@@ -47,10 +51,10 @@ Add the plugin and every click, submit or Enter that sends requests becomes one 
 
 ```ts
 // vite.config.ts
-import ashiato from "ashiato/vite";
+import tazunaDb from "@tazuna/db/vite";
 
 export default defineConfig({
-  plugins: [react(), ashiato()], // dev server only; never included in builds
+  plugins: [react(), tazunaDb()], // dev server only; never included in builds
 });
 ```
 
@@ -58,14 +62,14 @@ export default defineConfig({
 
 - **What is tracked:** `fetch`, `XMLHttpRequest` (axios), and WebView2 `window.chrome.webview.postMessage` with JSON-RPC style `{ id, method }` → `{ id, result | error }` replies (webview2-bridge works as is). A WinForms / WPF host that loads the Vite dev server URL gets the same tracking. Synchronous XHR (`open(method, url, false)`) and `chrome.webview.postMessageWithAdditionalObjects` are not tracked.
 - **One checkpoint per action:** requests that start within 1s of a click, and requests chained after them, belong to that click. The checkpoint is taken 150ms after the last one finishes. A poller that sends requests less than `settleMs` apart keeps an action open until `maxRequestMs`, so add fast-polling endpoints to `ignore`.
-- **Outside changes are kept apart:** right before an action's first request is sent, ashiato takes a quick checkpoint. Anything another user or a batch job changed shows up as an `outside actions` step instead of being blamed on your click. (The request waits for that read; turn it off with `syncBefore: false`.)
+- **Outside changes are kept apart:** right before an action's first request is sent, tazuna-db takes a quick checkpoint. Anything another user or a batch job changed shows up as an `outside actions` step instead of being blamed on your click. (The request waits for that read; turn it off with `syncBefore: false`.)
 - **Overlapping actions become one step:** when a click's requests run at the same time as another click's requests that change data (a double click), their changes can't be told apart. They are recorded as one step, named after the first click that changed data, listing every request.
 - **A slow database doesn't put two clicks together:** a click's requests wait as long as the previous click's requests waited for their quick checkpoint, so they stay as far apart as you clicked them, and then for the previous click's checkpoint. Where a checkpoint takes about a second, requests can wait a second or two; watching fewer tables (`--tables`) makes checkpoints faster. A checkpoint you take in the terminal (Enter) while requests are waiting gets part of their changes: press Enter once the last step has shown up.
 - Requests with no click that change data (anything but `GET` / `HEAD`) are recorded only when they changed something. Requests with no click that only read (page load, polling) take no checkpoint at all; if one did change something, it shows up in the next step as `outside actions`. Clicks that send nothing are not recorded.
 
 | Option | Default | |
 | --- | --- | --- |
-| `recorder` | `http://127.0.0.1:4100` | URL of `ashiato record` (or `ASHIATO_RECORDER_URL`) |
+| `recorder` | `http://127.0.0.1:4100` | URL of `tazuna-db record` (or `TAZUNA_DB_RECORDER_URL`) |
 | `settleMs` | `150` | Quiet time after the last request before the checkpoint |
 | `oneWayMs` | `500` | Wait after a `postMessage` that gets no reply |
 | `syncBefore` | `true` | Checkpoint before each action so outside changes stay separate |
@@ -75,7 +79,7 @@ export default defineConfig({
 | `maxRequestMs` | `30000` | A request still open after this long is recorded as "no reply"; an action this old takes no new requests |
 | `ignore` | `[]` | URL substrings never tracked |
 | `replay` | `true` | Record the page for screen replay. `{ maskAllInputs: true }` hides every input value |
-| `enabled` | `true` | Also `ASHIATO=0` |
+| `enabled` | `true` | Also `TAZUNA_DB=0` |
 
 ## Screen replay and recording
 
@@ -85,14 +89,14 @@ Select a step in the timeline and the **Screen** panel shows what the screen loo
 
 - **Replay (Vite plugin):** the page is recorded as DOM changes with [rrweb](https://github.com/rrweb-io/rrweb), not pixels, so it is light and sharp. Password fields are always masked. Each browser tab is kept apart (a popup gets its own; frames are part of their page). Pages already open when the recorder starts are replayed from a few seconds after it starts.
 - **Video (any app):** press **● Record screen** in the timeline and pick a window or the whole screen. This works for anything on your desktop, such as a WinForms / WPF app with WebView2, not only the browser. The video is uploaded to the recorder every second, and each step jumps to its moment in the video.
-- Both stay on your machine, next to the session file: `<session>.replay.ndjson` (up to 1 GB) and `<session>.video-<n>.webm`. `ashiato show` replays them too.
+- Both stay on your machine, next to the session file: `<session>.replay.ndjson` (up to 1 GB) and `<session>.video-<n>.webm`. `tazuna-db show` replays them too.
 
 ## Evidence export (Excel / PDF)
 
 Turn a session into test evidence: click **⤓ Excel** or **⤓ PDF** in the timeline, or export a saved session from the terminal.
 
 ```sh
-npx ashiato export .ashiato/sessions/2026-10-11T04-00-00-000Z.json --format xlsx,pdf
+npx tazuna-db export .tazuna-db/sessions/2026-10-11T04-00-00-000Z.json --format xlsx,pdf
 ```
 
 - **Excel:** a summary sheet (one row per step, linked to the step's sheet), an **All changes** sheet listing every changed row and column (with filters), and one sheet per step: what was clicked, its requests, screenshots, and the changed rows of each table. An update shows the row before and after, with the changed cells highlighted. Values keep their types; numbers longer than 15 digits (IDs) stay text so Excel doesn't round them.
@@ -108,17 +112,17 @@ npx ashiato export .ashiato/sessions/2026-10-11T04-00-00-000Z.json --format xlsx
 | `--lang ja\|en` | Language of the document (default: the machine's) |
 | `--changed-only` | Leave out steps that changed no rows |
 | `--no-screens` | No screenshots |
-| `--browser <path>` | Chrome / Edge to use (or set `ASHIATO_BROWSER`) |
+| `--browser <path>` | Chrome / Edge to use (or set `TAZUNA_DB_BROWSER`) |
 
 ## Database checks in Playwright tests
 
-`expectDbChanges(action, expected)` runs an action and checks what it changed in the database, with the same read-only access. Install `@playwright/test` next to ashiato.
+`expectDbChanges(action, expected)` runs an action and checks what it changed in the database, with the same read-only access. Install `@playwright/test` next to tazuna-db.
 
 ```ts
 // tests/orders.spec.ts
-import { test, expect } from "ashiato/playwright";
+import { test, expect } from "@tazuna/db/playwright";
 
-test.use({ ashiato: { ignoreColumns: ["updated_at"] } }); // the database: ASHIATO_DB_URL, or ashiato: { db: "..." }
+test.use({ tazunaDb: { ignoreColumns: ["updated_at"] } }); // the database: TAZUNA_DB_URL, or tazunaDb: { db: "..." }
 
 test("placing an order", async ({ page, expectDbChanges }) => {
   await page.goto("/orders/new");
@@ -136,15 +140,15 @@ test("placing an order", async ({ page, expectDbChanges }) => {
 - `inserted` / `deleted` are rows or a count (`inserted: 300`). `updated` rows are `{ where, set }`: `where` picks the row, and `set` lists every column the update changed (leave columns like `updated_at`, and SQL Server `rowversion` columns, to `ignoreColumns`). Only the columns you give are compared, names in any case, and Playwright's `expect.any()`, `expect.stringContaining()` and the like work in them. A `Date` matches the same moment; times the database gives without a time zone are read as UTC, so a test passes the same on every machine.
 - When it fails, the error says which rows and columns differ, lists changes the expectation doesn't mention, and shows everything that changed. It points at your test's line, as a step named `expect database changes: orders +1, stock ~1`.
 - Run tests that check the same database one at a time (`--workers=1`): parallel tests would see each other's writes.
-- Options (`test.use({ ashiato })`): `db`, `tables`, `ignoreColumns`, `maxRows`, `timeout`, `settleMs`. Per call, as the third argument: `timeout`, `settleMs`.
-- Without Playwright: `import { watchDb } from "ashiato"`, then `const db = watchDb(url)`, `await db.expectChanges(action, expected)`, and `await db.close()` at the end (an open connection keeps Node running).
+- Options (`test.use({ tazunaDb })`): `db`, `tables`, `ignoreColumns`, `maxRows`, `timeout`, `settleMs`. Per call, as the third argument: `timeout`, `settleMs`.
+- Without Playwright: `import { watchDb } from "@tazuna/db"`, then `const db = watchDb(url)`, `await db.expectChanges(action, expected)`, and `await db.close()` at the end (an open connection keeps Node running).
 
 ## Tests from a recording
 
 A recording can be turned into a Playwright test that does again what was done in the browser and checks, step by step, that the same rows change: click **⤓ Playwright test** in the timeline, or:
 
 ```sh
-npx ashiato codegen .ashiato/sessions/2026-10-11T04-00-00-000Z.json   # writes ...000Z.spec.ts next to it
+npx tazuna-db codegen .tazuna-db/sessions/2026-10-11T04-00-00-000Z.json   # writes ...000Z.spec.ts next to it
 ```
 
 ```ts
@@ -164,21 +168,21 @@ test("recorded 2026-10-11 13:00", async ({ page, expectDbChanges }) => {
 - The clicks, typing, options picked, checkboxes, Enter presses and page loads come from the screen replay (the Vite plugin records it), and so does text typed in an editable area (`contenteditable`). Elements are found the way Playwright recommends: test id, role and name, label, placeholder, text, then an id or attribute, checked to be unique on the page at that moment. A name whose spaces depend on the stylesheet (`<span>Order</span><span>list</span>` in a flex box) is matched with a pattern: `/^Order ?list$/`.
 - Answers to `alert` / `confirm` / `prompt` are given back the same way (`page.once("dialog", ...)`).
 - Values the database makes up are matched with `expect.any()`: keys of new rows, columns referring to them (`order_id`), UUIDs in new rows, SQL Server row versions, and dates near the time of the recording. Columns named like a password, hash, salt, token or secret are matched with `expect.any(String)` too, so their values aren't copied into the test. Steps with more than 20 rows of a kind are checked by count.
-- Before running it, put the database back in the state it was in when recording started, and set `ASHIATO_DB_URL`. Steps sent through WebView2 need the page hosted by your desktop app (or a stand-in for `chrome.webview`). Without a screen replay, the actions are left as `TODO`s.
+- Before running it, put the database back in the state it was in when recording started, and set `TAZUNA_DB_URL`. Steps sent through WebView2 need the page hosted by your desktop app (or a stand-in for `chrome.webview`). Without a screen replay, the actions are left as `TODO`s.
 - Typed passwords and masked inputs (`maskAllInputs`) are not in the replay: they become `TODO`s.
 
 ## For AI agents (CLI / MCP)
 
 An AI agent working on your app can record the database while it works and read what each step changed.
 
-**MCP server.** Add it to your agent (Claude Code: `claude mcp add ashiato -- npx ashiato mcp --db <url>`):
+**MCP server.** Add it to your agent (Claude Code: `claude mcp add tazuna-db -- npx tazuna-db mcp --db <url>`):
 
 ```sh
-npx ashiato mcp --db <url> [--tables ...] [--ignore-columns ...] [--port 4100] [--out <folder>] [--share-values]
-npx ashiato mcp --recorder http://127.0.0.1:4100   # read a running `ashiato record` instead
+npx tazuna-db mcp --db <url> [--tables ...] [--ignore-columns ...] [--port 4100] [--out <folder>] [--share-values]
+npx tazuna-db mcp --recorder http://127.0.0.1:4100   # read a running `tazuna-db record` instead
 ```
 
-Sessions are saved in `--out` (default `.ashiato/sessions`), and relative paths are taken from the folder the agent starts the server in: give a full path if your agent starts it elsewhere.
+Sessions are saved in `--out` (default `.tazuna-db/sessions`), and relative paths are taken from the folder the agent starts the server in: give a full path if your agent starts it elsewhere.
 
 | Tool | |
 | --- | --- |
@@ -192,26 +196,26 @@ Sessions are saved in `--out` (default `.ashiato/sessions`), and relative paths 
 | `pack` | Material for writing verifications of the app: each page's accessibility tree, what recorded actions changed, table definitions (see below) |
 | `verify_auto` | Runs verifications (`checks/*.verify.md`) in a browser and compares what changed (see below) |
 
-**Row values stay with you by default.** What the MCP server answers goes to the AI, and an AI in the cloud would receive your data. Unless the server is started with `--share-values`, the AI sees table names, column names, counts and which columns changed, but no row values, no URL queries, no text of what was clicked other than buttons' captions and text fields' labels (a link, a cell, a checkbox's label or a row made clickable can show data), and no error messages of the app or the database. Generated tests and evidence are written to files and only their paths are returned. ashiato itself sends nothing anywhere.
+**Row values stay with you by default.** What the MCP server answers goes to the AI, and an AI in the cloud would receive your data. Unless the server is started with `--share-values`, the AI sees table names, column names, counts and which columns changed, but no row values, no URL queries, no text of what was clicked other than buttons' captions and text fields' labels (a link, a cell, a checkbox's label or a row made clickable can show data), and no error messages of the app or the database. Generated tests and evidence are written to files and only their paths are returned. tazuna-db itself sends nothing anywhere.
 
 **CLI.** For scripts, and agents that run commands:
 
 ```sh
-npx ashiato checkpoint "ran the import" [--recorder http://127.0.0.1:4100] [--json] [--no-values]
-npx ashiato steps [session.json] [--since 3] [--full] [--json] [--no-values]
-npx ashiato tables --db <url> --json
+npx tazuna-db checkpoint "ran the import" [--recorder http://127.0.0.1:4100] [--json] [--no-values]
+npx tazuna-db steps [session.json] [--since 3] [--full] [--json] [--no-values]
+npx tazuna-db tables --db <url> --json
 ```
 
-`checkpoint` and `steps` talk to a running `ashiato record` (default `http://127.0.0.1:4100`), or `steps` reads a saved session. They show values unless `--no-values` is given.
+`checkpoint` and `steps` talk to a running `tazuna-db record` (default `http://127.0.0.1:4100`), or `steps` reads a saved session. They show values unless `--no-values` is given.
 
 ## For AI chats (no agent)
 
 Where AI agents aren't allowed but a chat is (Microsoft 365 Copilot Chat, for example), you carry the text between the chat and your machine. Three commands make that one paste each way:
 
 ```sh
-npx ashiato schema --db <url> [--tables "M_*,T_ORDER"] [--no-views] [--data [--samples 3] [--rules <file>]] [--out docs/db/schema.md]
-npx ashiato query checks/order-totals.sql --db <url> [--max-rows 50] [--out <file>] [--no-clip]
-npx ashiato verify checks/order-entry.verify.md --db <url> [--tables ...] [--ignore-columns ...] [--out <file>] [--no-clip] [--save-session]
+npx tazuna-db schema --db <url> [--tables "M_*,T_ORDER"] [--no-views] [--data [--samples 3] [--rules <file>]] [--out docs/db/schema.md]
+npx tazuna-db query checks/order-totals.sql --db <url> [--max-rows 50] [--out <file>] [--no-clip]
+npx tazuna-db verify checks/order-entry.verify.md --db <url> [--tables ...] [--ignore-columns ...] [--out <file>] [--no-clip] [--save-session]
 ```
 
 - **`schema`** writes the tables' and views' columns, types, primary keys and comments as Markdown (`docs/db/schema.md` by default), for the chat to write SQL against. No row values. `--tables` takes names or `*` / `?` patterns: a chat takes about 100,000 characters in one paste, so pick the tables of a large database.
@@ -228,9 +232,9 @@ HAVING o.total <> SUM(l.qty * l.price);
 
 **Only reading.** `query` runs `SELECT` and `WITH` statements only. If any statement could write (`INSERT`, `UPDATE`, `SELECT ... INTO`, `FOR UPDATE`, `EXEC`, a second statement hidden in a SQL Server batch...), none is run, and what is copied says which statement and why, so that the chat can rewrite it. As second guards, statements run in a read-only transaction (PostgreSQL, MySQL, Oracle), in a transaction that is always rolled back (SQL Server), or on a database opened read-only (SQLite). Connect as a user that may only `SELECT` all the same (see below).
 
-**The results hold your data.** ashiato only puts them on your clipboard; pasting them into a chat sends them to that service. Check that your company allows it for the database you query (a test database, not production). Files are read as UTF-8 or Shift_JIS. Statements end with `;`, or a line with only `GO` or `/`. On SQL Server the driver hands decimals over as floating-point numbers: `CAST` a column with more than 15 significant digits to `varchar` to see all of them.
+**The results hold your data.** tazuna-db only puts them on your clipboard; pasting them into a chat sends them to that service. Check that your company allows it for the database you query (a test database, not production). Files are read as UTF-8 or Shift_JIS. Statements end with `;`, or a line with only `GO` or `/`. On SQL Server the driver hands decimals over as floating-point numbers: `CAST` a column with more than 15 significant digits to `varchar` to see all of them.
 
-**`verify`** takes you through a verification the chat wrote: before each step it reads the tables, shows what to do, and waits while you do it in the app (any app: a web page, WinForms, a batch). Press Enter when you're done (type a note first, such as what the screen showed, if you like; `s` skips the step, `q` stops). It then compares what changed in the database with what the step expects and says OK or NG. Writes that come a moment later are waited for (3 seconds), and after NG `r` checks again. At the end the results are copied as Markdown: a table of the steps with OK / NG and your notes, then each step's expected changes, how they differ, and the rows that changed. `--save-session` also saves the changes as a session, for `ashiato export` (Excel evidence) and `ashiato show`.
+**`verify`** takes you through a verification the chat wrote: before each step it reads the tables, shows what to do, and waits while you do it in the app (any app: a web page, WinForms, a batch). Press Enter when you're done (type a note first, such as what the screen showed, if you like; `s` skips the step, `q` stops). It then compares what changed in the database with what the step expects and says OK or NG. Writes that come a moment later are waited for (3 seconds), and after NG `r` checks again. At the end the results are copied as Markdown: a table of the steps with OK / NG and your notes, then each step's expected changes, how they differ, and the rows that changed. `--save-session` also saves the changes as a session, for `tazuna-db export` (Excel evidence) and `tazuna-db show`.
 
 ```markdown
 # Order entry
@@ -261,20 +265,20 @@ Expected changes:
 The chat can also write the steps' actions, for `verify --auto` to do them in a browser with Playwright; the steps that pass become Playwright tests. One round trip:
 
 ```sh
-npx ashiato pack --app http://localhost:5173 --db <url>          # docs/ashiato/pack.md, copied: paste it into the chat
+npx tazuna-db pack --app http://localhost:5173 --db <url>          # docs/tazuna-db/pack.md, copied: paste it into the chat
 # save the chat's files as checks/*.verify.md
-npx ashiato verify checks/ --db <url> --auto --app http://localhost:5173   # results copied: paste them back, save the fixes, again
-npx ashiato export-tests checks/ --out tests/e2e/                # Playwright tests with expectDbChanges
+npx tazuna-db verify checks/ --db <url> --auto --app http://localhost:5173   # results copied: paste them back, save the fixes, again
+npx tazuna-db export-tests checks/ --out tests/e2e/                # Playwright tests with expectDbChanges
 ```
 
 **`pack`** puts what the chat needs in one text (up to `--max-chars`, 100,000 by default; the later parts are left out first):
 
 1. What to write and how: one use case per file, actions only from names on the pages, a `SELECT` to find the values a step needs (you run it with `query` and paste the results), questions instead of guesses.
 2. Each page's accessibility tree, read in a browser following the app's links (`--pages /orders,/orders/new` names them, `--max-pages` caps them). Buttons' and fields' names are the app's wording; **text that may show the database's values is replaced with `…`**: cells, options, fields' values, cards and description lists, links to records (`/customers/C001`, `?id=12`) and to e-mail addresses or phone numbers, and the headings of pages of one record. Long tables keep their first rows and last two. `--page-text` keeps the text, for a test database you may paste. Links that look like logging out, deleting or downloading are not followed.
-3. Which recorded actions changed which tables (`.ashiato/sessions`, from `ashiato record` with the Vite plugin): per page, the action, its requests and counts with the changed columns (`orders +1, stock ~1 (qty↓)`), no values. If the recordings ignored columns (`--ignore-columns`), it says so, so that the chat leaves them out too: run `verify` with the same option.
+3. Which recorded actions changed which tables (`.tazuna-db/sessions`, from `tazuna-db record` with the Vite plugin): per page, the action, its requests and counts with the changed columns (`orders +1, stock ~1 (qty↓)`), no values. If the recordings ignored columns (`--ignore-columns`), it says so, so that the chat leaves them out too: run `verify` with the same option.
 4. The table definitions (as `schema`), the tests there are already (titles of `*.spec.ts` / `*.verify.md`), and `--code repomix-output.xml` at the end if you like.
 
-Apps that need a login: `--login` opens a browser to log in once and saves it to `.ashiato/login.json` (cookies: keep it out of version control); `pack`, `verify --auto` and the exported tests use it.
+Apps that need a login: `--login` opens a browser to log in once and saves it to `.tazuna-db/login.json` (cookies: keep it out of version control); `pack`, `verify --auto` and the exported tests use it.
 
 **`verify --auto`** does the actions written under `Actions:` (`操作:`) in each step, waits for the database to settle, and compares what changed as `verify` does. Steps without actions are left to you, in the same file (a WinForms screen, a batch).
 
@@ -299,7 +303,7 @@ Expected changes:
 - The results hold the changed rows' values and the page's text, like `query`'s: use a test database.
 - `--headed` shows the browser; `--cdp http://127.0.0.1:9222` uses a browser that is already running (a WebView2 app started with `--remote-debugging-port`).
 
-**`export-tests`** writes each verification as a Playwright test (`tests/e2e/<name>.spec.ts`): one `test.step` per step, its actions found the same way `verify --auto` finds them, and `expectDbChanges(action, [...lines])`, which takes the expected-changes lines as written. Steps a person does become `TODO` comments. It overwrites only files it wrote (`--force` for others). Run the tests with `ASHIATO_DB_URL` set and `--workers=1`, from the state the steps start from.
+**`export-tests`** writes each verification as a Playwright test (`tests/e2e/<name>.spec.ts`): one `test.step` per step, its actions found the same way `verify --auto` finds them, and `expectDbChanges(action, [...lines])`, which takes the expected-changes lines as written. Steps a person does become `TODO` comments. It overwrites only files it wrote (`--force` for others). Run the tests with `TAZUNA_DB_URL` set and `--workers=1`, from the state the steps start from.
 
 **For AI agents.** The MCP server has the same two as tools: `pack` returns the text (with `…` for values unless started with `--share-values`; `page_text` is only offered then), and `verify_auto` writes the full report to a file and, without `--share-values`, returns a summary without values: verdicts, the failed action and why, the names on the page like it, the page's tree with values hidden, and counts and columns of what changed.
 
@@ -327,10 +331,10 @@ The read-only user only sees the tables it may read. For new tables to be watche
 
 | Database | |
 | --- | --- |
-| SQL Server | `GRANT SELECT ON SCHEMA::dbo TO ashiato` (or the `db_datareader` role) |
-| Oracle | `GRANT READ ANY TABLE ON SCHEMA app TO ashiato` (23ai), or `GRANT READ ANY TABLE TO ashiato` |
-| PostgreSQL | `ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA public GRANT SELECT ON TABLES TO ashiato` (or the `pg_read_all_data` role, 14+) |
-| MySQL / MariaDB | `GRANT SELECT ON appdb.* TO 'ashiato'@'%'` |
+| SQL Server | `GRANT SELECT ON SCHEMA::dbo TO tazuna_ro` (or the `db_datareader` role) |
+| Oracle | `GRANT READ ANY TABLE ON SCHEMA app TO tazuna_ro` (23ai), or `GRANT READ ANY TABLE TO tazuna_ro` |
+| PostgreSQL | `ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA public GRANT SELECT ON TABLES TO tazuna_ro` (or the `pg_read_all_data` role, 14+) |
+| MySQL / MariaDB | `GRANT SELECT ON appdb.* TO 'tazuna_ro'@'%'` |
 
 ## Connection URLs
 
@@ -342,7 +346,7 @@ The read-only user only sees the tables it may read. For new tables to be watche
 | MySQL / MariaDB | `mysql://user:pass@host:3306/db` | `mysql2` |
 | SQLite | `sqlite:./dev.db` | built in (Node.js 22.13+; 22.5–22.12 need `--experimental-sqlite`) |
 
-The URL can also come from the `ASHIATO_DB_URL` environment variable.
+The URL can also come from the `TAZUNA_DB_URL` environment variable.
 
 ## Options
 
@@ -352,7 +356,7 @@ The URL can also come from the `ASHIATO_DB_URL` environment variable.
 | `--ignore-columns updated_at` | Columns ignored when detecting updates |
 | `--max-rows 100000` | Tables larger than this are skipped (reported, not read) |
 | `--full-read` | Read every row at each checkpoint, not only the parts that changed |
-| `--out .ashiato/sessions` | Where sessions are saved |
+| `--out .tazuna-db/sessions` | Where sessions are saved |
 | `--port 4100` | Timeline UI port |
 | `--no-ui` | Terminal only |
 
@@ -397,16 +401,16 @@ Other web pages open in your browser can call `POST /api/checkpoint` and `POST /
 ```sh
 pnpm install
 pnpm test          # unit tests + SQLite; set ASHIATO_TEST_{POSTGRES,MYSQL,MSSQL,ORACLE}_URL for real servers
-pnpm build         # UI + CLI into packages/ashiato/dist
-node packages/ashiato/dist/bin.js record --db sqlite:./dev.db
-pnpm release       # maintainers: publish packages/ashiato to npm (typecheck, build and tests run first)
+pnpm build         # UI + CLI into packages/db/dist
+node packages/db/dist/bin.js record --db sqlite:./dev.db
+pnpm release       # maintainers: publish @tazuna/db, then tazuna-db (the same version, for npx tazuna-db), to npm (typecheck, build and tests run first)
 ```
 
 ---
 
 ## 日本語
 
-アプリで「保存」を押したあと、DBに正しく書き込まれたかを確かめるには、操作の前後で `SELECT` を何本も打って見比べる必要があります。ashiato は対象テーブルのスナップショットを取り、チェックポイントを打つたびに「前回から何が変わったか」を表示します。
+アプリで「保存」を押したあと、DBに正しく書き込まれたかを確かめるには、操作の前後で `SELECT` を何本も打って見比べる必要があります。tazuna-db は対象テーブルのスナップショットを取り、チェックポイントを打つたびに「前回から何が変わったか」を表示します。
 
 - **参照権限だけで動く**:`SELECT` しか使いません。トリガー・CDC・DBの設定変更は不要です
 - **主要DBに対応**:SQL Server / Oracle / PostgreSQL / MySQL・MariaDB / SQLite
@@ -415,13 +419,13 @@ pnpm release       # maintainers: publish packages/ashiato to npm (typecheck, bu
 ### 使い方
 
 ```sh
-npm install -D ashiato mssql   # 使うDBのドライバーも一緒に: mssql | oracledb | pg | mysql2(SQLiteは不要)
+npm install -D @tazuna/db mssql   # 使うDBのドライバーも一緒に: mssql | oracledb | pg | mysql2(SQLiteは不要)
 
-npx ashiato tables --db "mssql://user:pass@localhost:1433/devdb"
-npx ashiato record --db "mssql://user:pass@localhost:1433/devdb" --tables orders,stock --ignore-columns updated_at
+npx tazuna-db tables --db "mssql://user:pass@localhost:1433/devdb"
+npx tazuna-db record --db "mssql://user:pass@localhost:1433/devdb" --tables orders,stock --ignore-columns updated_at
 ```
 
-アプリを操作し、操作ごとにターミナルで **Enter** を押します(先にラベルを入力しても構いません)。タイムライン画面 <http://127.0.0.1:4100> の **Checkpoint** ボタンでも記録できます。**Ctrl+C** で終了すると、セッションが `.ashiato/sessions/` に保存されます。あとから `ashiato show <ファイル>` で見返せます。
+アプリを操作し、操作ごとにターミナルで **Enter** を押します(先にラベルを入力しても構いません)。タイムライン画面 <http://127.0.0.1:4100> の **Checkpoint** ボタンでも記録できます。**Ctrl+C** で終了すると、セッションが `.tazuna-db/sessions/` に保存されます。あとから `tazuna-db show <ファイル>` で見返せます。
 
 社内の SQL Server / Oracle と実際のアプリで試すときの手順は [docs/trial-guide.ja.md](docs/trial-guide.ja.md) にあります。導入審査向けの説明(通信・依存・DB へのアクセス・書き込むファイル)は [docs/security-review.ja.md](docs/security-review.ja.md) にあります。
 
@@ -429,10 +433,10 @@ npx ashiato record --db "mssql://user:pass@localhost:1433/devdb" --tables orders
 
 ```ts
 // vite.config.ts
-import ashiato from "ashiato/vite";
+import tazunaDb from "@tazuna/db/vite";
 
 export default defineConfig({
-  plugins: [react(), ashiato()], // dev サーバーのときだけ動き、本番ビルドには入りません
+  plugins: [react(), tazunaDb()], // dev サーバーのときだけ動き、本番ビルドには入りません
 });
 ```
 
@@ -447,7 +451,7 @@ export default defineConfig({
 
 | オプション | 既定値 | |
 | --- | --- | --- |
-| `recorder` | `http://127.0.0.1:4100` | `ashiato record` のURL(`ASHIATO_RECORDER_URL` でも指定できます) |
+| `recorder` | `http://127.0.0.1:4100` | `tazuna-db record` のURL(`TAZUNA_DB_RECORDER_URL` でも指定できます) |
 | `settleMs` | `150` | 最後の通信が終わってからチェックポイントまでの待ち時間 |
 | `oneWayMs` | `500` | 返信のない `postMessage` のあとに待つ時間 |
 | `syncBefore` | `true` | 操作の前にも記録して、操作外の変更を分ける |
@@ -457,7 +461,7 @@ export default defineConfig({
 | `maxRequestMs` | `30000` | この時間を過ぎても終わらない通信は「応答なし」として記録する。これより古い操作には新しい通信をまとめない |
 | `ignore` | `[]` | 追跡しないURL(部分一致) |
 | `replay` | `true` | 画面リプレイ用にページを記録する。`{ maskAllInputs: true }` ですべての入力値を隠す |
-| `enabled` | `true` | `ASHIATO=0` でも無効にできる |
+| `enabled` | `true` | `TAZUNA_DB=0` でも無効にできる |
 
 ### 画面リプレイと画面録画
 
@@ -465,14 +469,14 @@ export default defineConfig({
 
 - **リプレイ(Viteプラグイン)**:画面を動画ではなくDOMの変化として [rrweb](https://github.com/rrweb-io/rrweb) で記録するので、軽くて鮮明です。パスワード欄は常に伏せ字になり、すべての入力値を隠すなら `replay: { maskAllInputs: true }` を指定します。タブごとに分けて記録します(ポップアップは別のタブ、フレームはそのページの一部として扱います)。レコーダーより先に開いていたページは、レコーダー起動の数秒後から再生できます
 - **録画(どのアプリでも)**:タイムラインの **● Record screen** を押し、ウィンドウか画面全体を選びます。ブラウザに限らず、WebView2 を使った WinForms / WPF アプリなどデスクトップ上の何でも録画できます。動画は1秒ごとにレコーダーへ送られ、各ステップは動画内のその時刻に移動します
-- どちらもセッションファイルの隣(`<session>.replay.ndjson`(最大1GB)、`<session>.video-<n>.webm`)に保存され、外部には送られません。`ashiato show` でも再生できます
+- どちらもセッションファイルの隣(`<session>.replay.ndjson`(最大1GB)、`<session>.video-<n>.webm`)に保存され、外部には送られません。`tazuna-db show` でも再生できます
 
 ### 証跡の出力(Excel / PDF)
 
 セッションをテストの証跡として出力します。タイムライン画面の **⤓ Excel** / **⤓ PDF** ボタンを押すか、保存済みのセッションをターミナルから出力します。
 
 ```sh
-npx ashiato export .ashiato/sessions/2026-10-11T04-00-00-000Z.json --format xlsx,pdf
+npx tazuna-db export .tazuna-db/sessions/2026-10-11T04-00-00-000Z.json --format xlsx,pdf
 ```
 
 - **Excel**:概要シート(1ステップ1行。各ステップのシートへのリンク付き)、変わった行と列をすべて並べた **変更一覧** シート(フィルター付き)、ステップごとのシート(操作・通信・画面キャプチャ・テーブルごとの変更行)を出力します。更新は変更前と変更後の行を並べ、変わったセルを色付けします。値は型を保ったまま書き込み、15桁を超える数値(IDなど)はExcelで丸められないよう文字列にします
@@ -488,17 +492,17 @@ npx ashiato export .ashiato/sessions/2026-10-11T04-00-00-000Z.json --format xlsx
 | `--lang ja\|en` | 出力の言語(既定:PCの設定) |
 | `--changed-only` | 変更のないステップを含めない |
 | `--no-screens` | 画面キャプチャを付けない |
-| `--browser <パス>` | 使う Chrome / Edge(`ASHIATO_BROWSER` でも指定できます) |
+| `--browser <パス>` | 使う Chrome / Edge(`TAZUNA_DB_BROWSER` でも指定できます) |
 
 ### Playwright のテストでDBを確かめる
 
-`expectDbChanges(操作, 期待)` は、操作を実行して、それでDBがどう変わったかを同じ参照権限だけで確かめます。ashiato と一緒に `@playwright/test` をインストールしてください。
+`expectDbChanges(操作, 期待)` は、操作を実行して、それでDBがどう変わったかを同じ参照権限だけで確かめます。tazuna-db と一緒に `@playwright/test` をインストールしてください。
 
 ```ts
 // tests/orders.spec.ts
-import { test, expect } from "ashiato/playwright";
+import { test, expect } from "@tazuna/db/playwright";
 
-test.use({ ashiato: { ignoreColumns: ["updated_at"] } }); // DB は ASHIATO_DB_URL、または ashiato: { db: "..." }
+test.use({ tazunaDb: { ignoreColumns: ["updated_at"] } }); // DB は TAZUNA_DB_URL、または tazunaDb: { db: "..." }
 
 test("注文する", async ({ page, expectDbChanges }) => {
   await page.goto("/orders/new");
@@ -516,35 +520,35 @@ test("注文する", async ({ page, expectDbChanges }) => {
 - `inserted` / `deleted` は行のリストか件数(`inserted: 300`)、`updated` は `{ where, set }` のリストです。`where` で行を選び、`set` にはその更新で変わった列をすべて書きます(`updated_at` のような列や SQL Server の `rowversion` 列は `ignoreColumns` に)。書いた列だけを比べ(列名の大文字・小文字は問いません)、Playwright の `expect.any()` や `expect.stringContaining()` なども使えます。`Date` は同じ時刻かを比べます。DB がタイムゾーンなしで返す時刻は UTC として読むので、どのマシンでも同じ結果になります
 - 失敗すると、どの行のどの列が違うか、期待にない変更、実際に変わったものすべてをエラーに出します。エラーはテスト自身の行を指し、レポートには `expect database changes: orders +1, stock ~1` というステップで表示されます
 - 同じDBを確かめるテストは1つずつ実行してください(`--workers=1`)。並列だとお互いの書き込みが見えてしまいます
-- オプション(`test.use({ ashiato })`):`db`・`tables`・`ignoreColumns`・`maxRows`・`timeout`・`settleMs`。呼び出しごと(第3引数)には `timeout`・`settleMs`
-- Playwright なしでも使えます:`import { watchDb } from "ashiato"` して `const db = watchDb(url)`、`await db.expectChanges(操作, 期待)`、最後に `await db.close()`(接続が開いたままだと Node が終わりません)
+- オプション(`test.use({ tazunaDb })`):`db`・`tables`・`ignoreColumns`・`maxRows`・`timeout`・`settleMs`。呼び出しごと(第3引数)には `timeout`・`settleMs`
+- Playwright なしでも使えます:`import { watchDb } from "@tazuna/db"` して `const db = watchDb(url)`、`await db.expectChanges(操作, 期待)`、最後に `await db.close()`(接続が開いたままだと Node が終わりません)
 
 ### 記録からテストを作る
 
 記録したセッションから、ブラウザでの操作をもう一度行い、ステップごとに同じ行が変わるかを確かめる Playwright のテストを作れます。タイムライン画面の **⤓ Playwright test** を押すか、次のコマンドを実行します。
 
 ```sh
-npx ashiato codegen .ashiato/sessions/2026-10-11T04-00-00-000Z.json   # 隣に ...000Z.spec.ts を書き出します
+npx tazuna-db codegen .tazuna-db/sessions/2026-10-11T04-00-00-000Z.json   # 隣に ...000Z.spec.ts を書き出します
 ```
 
 - クリック・入力・選択・チェック・Enter・ページ移動は、画面リプレイ(Viteプラグインが記録)から取り出します。編集できる領域(`contenteditable`)への入力も同じです。要素は Playwright 推奨の順(テストID → ロールと名前 → ラベル → プレースホルダ → テキスト → id や属性)で、その時点のページで1つに決まるものを使います。スタイルシートで空白が入るかが決まる名前(flex の中の `<span>受注</span><span>一覧</span>` など)は `/^受注 ?一覧$/` のようなパターンで探します
 - `alert` / `confirm` / `prompt` には、記録時と同じ応答を返します(`page.once("dialog", ...)`)
 - DB が決める値は `expect.any()` で比べます:新しい行のキー、それを参照する列(`order_id` など)、新しい行の UUID、SQL Server の行バージョン、記録時刻付近の日時です。パスワード・ハッシュ・ソルト・トークン・シークレットらしい名前の列も、値をテストに書き写さず `expect.any(String)` にします。1つの種類で20行を超えるステップは件数で確かめます
-- 実行する前に、DB を記録開始時の状態に戻し、`ASHIATO_DB_URL` を設定してください。WebView2 経由のステップは、ページをデスクトップアプリ(または `chrome.webview` の代役)の中で動かす必要があります。画面リプレイがない場合、操作は `TODO` になります
+- 実行する前に、DB を記録開始時の状態に戻し、`TAZUNA_DB_URL` を設定してください。WebView2 経由のステップは、ページをデスクトップアプリ(または `chrome.webview` の代役)の中で動かす必要があります。画面リプレイがない場合、操作は `TODO` になります
 - パスワードと伏せ字にした入力(`maskAllInputs`)はリプレイにないので `TODO` になります
 
 ### AIエージェント向け(CLI / MCP)
 
 アプリを開発中のAIエージェントが、作業しながらDBを記録し、各ステップで何が変わったかを読めます。
 
-**MCPサーバー**:エージェントに登録します(Claude Code なら `claude mcp add ashiato -- npx ashiato mcp --db <url>`)。
+**MCPサーバー**:エージェントに登録します(Claude Code なら `claude mcp add tazuna-db -- npx tazuna-db mcp --db <url>`)。
 
 ```sh
-npx ashiato mcp --db <url> [--tables ...] [--ignore-columns ...] [--port 4100] [--out <フォルダー>] [--share-values]
-npx ashiato mcp --recorder http://127.0.0.1:4100   # 起動中の ashiato record を読む場合
+npx tazuna-db mcp --db <url> [--tables ...] [--ignore-columns ...] [--port 4100] [--out <フォルダー>] [--share-values]
+npx tazuna-db mcp --recorder http://127.0.0.1:4100   # 起動中の tazuna-db record を読む場合
 ```
 
-セッションは `--out`(既定 `.ashiato/sessions`)に保存します。相対パスはエージェントがサーバーを起動したフォルダーから数えるので、別の場所で起動するエージェントではフルパスを指定してください。
+セッションは `--out`(既定 `.tazuna-db/sessions`)に保存します。相対パスはエージェントがサーバーを起動したフォルダーから数えるので、別の場所で起動するエージェントではフルパスを指定してください。
 
 | ツール | |
 | --- | --- |
@@ -558,26 +562,26 @@ npx ashiato mcp --recorder http://127.0.0.1:4100   # 起動中の ashiato record
 | `pack` | 動作検証の手順を書くための材料:各画面のアクセシビリティ木・記録した操作で変わった表・テーブル定義(下記) |
 | `verify_auto` | 動作検証の手順(`checks/*.verify.md`)をブラウザで実行し、DBの変化を照合します(下記) |
 
-**行の値は既定では手元に残ります。** MCPサーバーの応答はAIに渡り、クラウドのAIならデータが社外に出ます。`--share-values` を付けて起動しない限り、AIに見えるのはテーブル名・列名・件数・どの列が変わったかだけで、行の値・URLのクエリ・クリックした要素の文字(ボタンの表記と入力欄のラベル以外。リンク・セル・チェックボックスのラベル・クリックできる行はデータを表示していることがあるため)・アプリやDBのエラーメッセージは渡しません。生成したテストと証跡はファイルに書き出し、AIにはその場所だけを返します。ashiato 自身はどこにも何も送りません。
+**行の値は既定では手元に残ります。** MCPサーバーの応答はAIに渡り、クラウドのAIならデータが社外に出ます。`--share-values` を付けて起動しない限り、AIに見えるのはテーブル名・列名・件数・どの列が変わったかだけで、行の値・URLのクエリ・クリックした要素の文字(ボタンの表記と入力欄のラベル以外。リンク・セル・チェックボックスのラベル・クリックできる行はデータを表示していることがあるため)・アプリやDBのエラーメッセージは渡しません。生成したテストと証跡はファイルに書き出し、AIにはその場所だけを返します。tazuna-db 自身はどこにも何も送りません。
 
 **CLI**:スクリプトや、コマンドを実行するエージェント向けです。
 
 ```sh
-npx ashiato checkpoint "取り込みを実行" [--recorder http://127.0.0.1:4100] [--json] [--no-values]
-npx ashiato steps [session.json] [--since 3] [--full] [--json] [--no-values]
-npx ashiato tables --db <url> --json
+npx tazuna-db checkpoint "取り込みを実行" [--recorder http://127.0.0.1:4100] [--json] [--no-values]
+npx tazuna-db steps [session.json] [--since 3] [--full] [--json] [--no-values]
+npx tazuna-db tables --db <url> --json
 ```
 
-`checkpoint` と `steps` は起動中の `ashiato record`(既定 `http://127.0.0.1:4100`)と通信します。`steps` は保存済みのセッションも読めます。`--no-values` を付けない限り値を表示します。
+`checkpoint` と `steps` は起動中の `tazuna-db record`(既定 `http://127.0.0.1:4100`)と通信します。`steps` は保存済みのセッションも読めます。`--no-values` を付けない限り値を表示します。
 
 ### AIチャット向け(エージェントなし)
 
 AIエージェントは使えないがチャット(Microsoft 365 Copilot Chat など)は使える環境では、チャットと手元のPCの間を人がテキストで運びます。次の3つのコマンドで、行き帰りとも1回の貼り付けで済みます。
 
 ```sh
-npx ashiato schema --db <url> [--tables "M_*,T_ORDER"] [--no-views] [--data [--samples 3] [--rules <ファイル>]] [--out docs/db/schema.md]
-npx ashiato query checks/order-totals.sql --db <url> [--max-rows 50] [--out <ファイル>] [--no-clip]
-npx ashiato verify checks/受注登録.verify.md --db <url> [--tables ...] [--ignore-columns ...] [--out <ファイル>] [--no-clip] [--save-session]
+npx tazuna-db schema --db <url> [--tables "M_*,T_ORDER"] [--no-views] [--data [--samples 3] [--rules <ファイル>]] [--out docs/db/schema.md]
+npx tazuna-db query checks/order-totals.sql --db <url> [--max-rows 50] [--out <ファイル>] [--no-clip]
+npx tazuna-db verify checks/受注登録.verify.md --db <url> [--tables ...] [--ignore-columns ...] [--out <ファイル>] [--no-clip] [--save-session]
 ```
 
 - **`schema`**:テーブルとビューの列・型・主キー・コメントを Markdown に書き出します(既定は `docs/db/schema.md`)。チャットのAIがこれを見て SQL を書きます。行の値は含みません。`--tables` には名前か `*`・`?` のパターンを指定します。チャットに1回で貼れるのは10万文字ほどなので、大きなDBではテーブルを絞ってください。
@@ -594,9 +598,9 @@ HAVING o.total <> SUM(l.qty * l.price);
 
 **参照だけです。** `query` が実行するのは `SELECT` と `WITH` の文だけです。書き込む可能性のある文(`INSERT`・`UPDATE`・`SELECT ... INTO`・`FOR UPDATE`・`EXEC`・SQL Server のバッチに続けて書いた別の文など)が1つでもあれば1文も実行せず、どの文がなぜだめかをクリップボードに入れます(チャットに貼れば書き直してもらえます)。さらに、読み取り専用トランザクション(PostgreSQL・MySQL・Oracle)、必ずロールバックするトランザクション(SQL Server)、読み取り専用で開いたDB(SQLite)の中で実行します。それでも、接続には SELECT だけを許可したユーザーを使ってください(下記)。
 
-**結果にはデータが入ります。** ashiato はクリップボードに入れるだけですが、チャットに貼るとそのサービスに送られます。対象のDB(本番ではなくテスト用)の値をチャットに貼ってよいか、社内の決まりを確かめてください。ファイルは UTF-8 か Shift_JIS で読みます。文の区切りは `;` か、`GO` または `/` だけの行です。SQL Server のドライバーは decimal を浮動小数点数で返すため、有効数字が15桁を超える列は `varchar` に `CAST` すると全桁を見られます。
+**結果にはデータが入ります。** tazuna-db はクリップボードに入れるだけですが、チャットに貼るとそのサービスに送られます。対象のDB(本番ではなくテスト用)の値をチャットに貼ってよいか、社内の決まりを確かめてください。ファイルは UTF-8 か Shift_JIS で読みます。文の区切りは `;` か、`GO` または `/` だけの行です。SQL Server のドライバーは decimal を浮動小数点数で返すため、有効数字が15桁を超える列は `varchar` に `CAST` すると全桁を見られます。
 
-**`verify`** は、チャットが書いた動作検証の手順を 1 つずつ案内します。手順ごとに、先にテーブルを読んでから「すること」を表示し、人がアプリ(Web 画面でも WinForms でもバッチでも)で操作するのを待ちます。終わったら Enter を押します(画面に出たことなどのメモを入力してから Enter でも構いません。`s` で手順を飛ばし、`q` で終わります)。その間のDBの変化を手順の期待と照合し、OK か NG を出します。少し遅れて書き込まれる分は 3 秒まで待ち、NG のあとは `r` でもう一度照合できます。最後に、手順ごとの OK / NG とメモの表、各手順の期待・違い・変わった行を Markdown にしてクリップボードに入れます。`--save-session` を付けると変化をセッションとしても保存し、`ashiato export`(Excel の証跡)と `ashiato show` で使えます。
+**`verify`** は、チャットが書いた動作検証の手順を 1 つずつ案内します。手順ごとに、先にテーブルを読んでから「すること」を表示し、人がアプリ(Web 画面でも WinForms でもバッチでも)で操作するのを待ちます。終わったら Enter を押します(画面に出たことなどのメモを入力してから Enter でも構いません。`s` で手順を飛ばし、`q` で終わります)。その間のDBの変化を手順の期待と照合し、OK か NG を出します。少し遅れて書き込まれる分は 3 秒まで待ち、NG のあとは `r` でもう一度照合できます。最後に、手順ごとの OK / NG とメモの表、各手順の期待・違い・変わった行を Markdown にしてクリップボードに入れます。`--save-session` を付けると変化をセッションとしても保存し、`tazuna-db export`(Excel の証跡)と `tazuna-db show` で使えます。
 
 ```markdown
 # 受注登録の動作検証
@@ -627,20 +631,20 @@ HAVING o.total <> SUM(l.qty * l.price);
 チャットに手順の「操作」まで書いてもらうと、`verify --auto` がそれを Playwright でブラウザ操作して実行します。通った手順は Playwright のテストにできます。1 周の流れ:
 
 ```sh
-npx ashiato pack --app http://localhost:5173 --db <url>          # docs/ashiato/pack.md に書き、クリップボードへ。チャットに貼る
+npx tazuna-db pack --app http://localhost:5173 --db <url>          # docs/tazuna-db/pack.md に書き、クリップボードへ。チャットに貼る
 # チャットが出したファイルを checks/*.verify.md に保存
-npx ashiato verify checks/ --db <url> --auto --app http://localhost:5173   # 結果をチャットに貼り返し、直ったファイルを保存して、もう一度
-npx ashiato export-tests checks/ --out tests/e2e/                # expectDbChanges 付きの Playwright テスト
+npx tazuna-db verify checks/ --db <url> --auto --app http://localhost:5173   # 結果をチャットに貼り返し、直ったファイルを保存して、もう一度
+npx tazuna-db export-tests checks/ --out tests/e2e/                # expectDbChanges 付きの Playwright テスト
 ```
 
 **`pack`** は、チャットに要るものを 1 つのテキストにまとめます(`--max-chars` まで。既定 10 万文字。後ろの部分から削ります)。
 
 1. 何をどう書くか:1 ユースケース 1 ファイル、操作は画面にある名前だけで書く、手順に要る値は探す `SELECT` を書く(人が `query` で実行して貼る)、分からないことは推測せず質問にする
 2. 各画面のアクセシビリティ木:ブラウザでアプリのリンクをたどって読みます(`--pages /orders,/orders/new` で指定、`--max-pages` で上限)。ボタンや入力欄の名前はアプリの文言なのでそのまま入れ、**DB の値が出ている可能性のある文字は `…` に置き換えます**(セル、選択肢、入力欄の値、カードや説明リストの中、1 件のデータへのリンク(`/customers/C001`、`?id=12`)やメール・電話のリンク、1 件の画面の見出し)。長い表は先頭の数行と最後の 2 行を残します。貼ってよいテスト用 DB なら `--page-text` で文字を残せます。ログアウト・削除・ダウンロードらしいリンクはたどりません
-3. 記録した操作でどの表が変わったか(`.ashiato/sessions`。Vite プラグインと `ashiato record` で記録したもの):画面ごとに、操作・通信・件数と変わった列(`orders +1, stock ~1 (qty↓)`)。値は入れません。記録が列を外していた(`--ignore-columns`)ときはそのことも書くので、`verify` も同じオプションで実行してください
+3. 記録した操作でどの表が変わったか(`.tazuna-db/sessions`。Vite プラグインと `tazuna-db record` で記録したもの):画面ごとに、操作・通信・件数と変わった列(`orders +1, stock ~1 (qty↓)`)。値は入れません。記録が列を外していた(`--ignore-columns`)ときはそのことも書くので、`verify` も同じオプションで実行してください
 4. テーブル定義(`schema` と同じ)、今あるテスト(`*.spec.ts` / `*.verify.md` のタイトル)、任意で最後に `--code repomix-output.xml`
 
-ログインが要るアプリ:`--login` でブラウザを開いて一度ログインすると `.ashiato/login.json` に保存し、`pack`・`verify --auto`・書き出したテストで使います(Cookie が入るので、バージョン管理に入れないでください)。
+ログインが要るアプリ:`--login` でブラウザを開いて一度ログインすると `.tazuna-db/login.json` に保存し、`pack`・`verify --auto`・書き出したテストで使います(Cookie が入るので、バージョン管理に入れないでください)。
 
 **`verify --auto`** は、各手順の `操作:`(`Actions:`)の下の操作をブラウザで実行し、DB の変化が落ち着くのを待ってから、`verify` と同じく照合します。`操作:` のない手順は今までどおり人が行います(WinForms の画面やバッチも同じファイルに書けます)。
 
@@ -665,7 +669,7 @@ npx ashiato export-tests checks/ --out tests/e2e/                # expectDbChang
 - 結果には、`query` と同じく変わった行の値と画面の文字が入ります。テスト用の DB で使ってください
 - `--headed` でブラウザを表示します。`--cdp http://127.0.0.1:9222` で起動中のブラウザ(`--remote-debugging-port` 付きで起動した WebView2 アプリなど)を使います
 
-**`export-tests`** は、手順ファイルを Playwright のテスト(`tests/e2e/<名前>.spec.ts`)にします。手順ごとに `test.step` を作り、要素は `verify --auto` と同じ方法で探し、`expectDbChanges(操作, [...行])` で照合します(`expectDbChanges` は期待する DB の変化の行をそのまま受け取ります)。人が行う手順は `TODO` のコメントになります。上書きするのは自分が書いたファイルだけです(ほかは `--force`)。`ASHIATO_DB_URL` を設定し、手順の始まりの状態から `--workers=1` で実行してください。
+**`export-tests`** は、手順ファイルを Playwright のテスト(`tests/e2e/<名前>.spec.ts`)にします。手順ごとに `test.step` を作り、要素は `verify --auto` と同じ方法で探し、`expectDbChanges(操作, [...行])` で照合します(`expectDbChanges` は期待する DB の変化の行をそのまま受け取ります)。人が行う手順は `TODO` のコメントになります。上書きするのは自分が書いたファイルだけです(ほかは `--force`)。`TAZUNA_DB_URL` を設定し、手順の始まりの状態から `--workers=1` で実行してください。
 
 **AIエージェント向け**:MCP サーバーにも同じ 2 つがツールとしてあります。`pack` はテキストを返します(`--share-values` なしでは値は `…`。`page_text` もそのときだけ使えます)。`verify_auto` は結果の全体をファイルに書き、`--share-values` なしでは値を含まない要約を返します:判定、失敗した操作と理由、画面にある似た名前、値を隠した画面の木、変化の件数と列。
 
@@ -693,10 +697,10 @@ npx ashiato export-tests checks/ --out tests/e2e/                # expectDbChang
 
 | DB | |
 | --- | --- |
-| SQL Server | `GRANT SELECT ON SCHEMA::dbo TO ashiato`(または `db_datareader` ロール) |
-| Oracle | `GRANT READ ANY TABLE ON SCHEMA app TO ashiato`(23ai)、または `GRANT READ ANY TABLE TO ashiato` |
-| PostgreSQL | `ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA public GRANT SELECT ON TABLES TO ashiato`(または `pg_read_all_data` ロール、14以降) |
-| MySQL / MariaDB | `GRANT SELECT ON appdb.* TO 'ashiato'@'%'` |
+| SQL Server | `GRANT SELECT ON SCHEMA::dbo TO tazuna_ro`(または `db_datareader` ロール) |
+| Oracle | `GRANT READ ANY TABLE ON SCHEMA app TO tazuna_ro`(23ai)、または `GRANT READ ANY TABLE TO tazuna_ro` |
+| PostgreSQL | `ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA public GRANT SELECT ON TABLES TO tazuna_ro`(または `pg_read_all_data` ロール、14以降) |
+| MySQL / MariaDB | `GRANT SELECT ON appdb.* TO 'tazuna_ro'@'%'` |
 
 ### 参照専用スナップショットの制限
 

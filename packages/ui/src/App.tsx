@@ -142,13 +142,13 @@ export function App() {
       const res = await fetch(`api/export?${params}`);
       if (!res.ok) throw new Error(((await res.json()) as { error: string }).error);
       const url = URL.createObjectURL(await res.blob());
-      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `ashiato.${format}`;
+      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `tazuna-db.${format}`;
       const a = Object.assign(document.createElement("a"), { href: url, download: name });
       document.body.append(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      const notes = res.headers.get("x-ashiato-notes");
+      const notes = res.headers.get("x-tazuna-db-notes");
       if (notes) setNotice(decodeURIComponent(notes));
     } catch (err) {
       setNotice(`Export failed: ${(err as Error).message}`);
@@ -163,7 +163,7 @@ export function App() {
   return (
     <div className="app">
       <header>
-        <h1>ashiato</h1>
+        <h1>tazuna-db</h1>
         <span className="meta">
           {session.dialect} · {session.tables.length} tables · started {new Date(session.startedAt).toLocaleString()}
         </span>

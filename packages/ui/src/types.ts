@@ -1,1 +1,1 @@
-export type * from "../../ashiato/src/core/types";
+export type * from "../../db/src/core/types";

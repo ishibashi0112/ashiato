@@ -1,13 +1,15 @@
-# ashiato セキュリティ説明資料(情報システム部門向け)
+# tazuna-db セキュリティ説明資料(情報システム部門向け)
 
-テスト用 DB の変化を記録・照合するコマンドラインツール ashiato の、導入審査用の資料です。
+テスト用 DB の変化を記録・照合するコマンドラインツール tazuna-db の、導入審査用の資料です。
 どのデータがどこへ出るか、ツールが何をして何をしないかを、コードで確かめられる形でまとめます。
 
-- 対象: ashiato 0.3.0(npm)。0.3.0 で足したもの(`pack` / `verify --auto` / `export-tests` / `schema --data`)には「(0.3.0 から)」と付ける
-- ソース: <https://github.com/ishibashi0112/ashiato>(本体は `packages/ashiato/src`)
+- 対象: @tazuna/db 0.4.0(npm。コマンドは `tazuna-db`)。0.3.0 までは ashiato という名前でした。0.4.0 は名前を変えただけで、
+  通信・待ち受け・依存・DB へのアクセス・起動する外部コマンド・書き込むファイルの中身は 0.3.0 と同じです(名前の対応は §10)。
+  0.3.0 で足したもの(`pack` / `verify --auto` / `export-tests` / `schema --data`)には「(0.3.0 から)」と付ける
+- ソース: <https://github.com/ishibashi0112/ashiato>(本体は `packages/db/src`。`npx tazuna-db` 用と旧名用の小さなパッケージは `compat/`)
 - ライセンス: MIT
 - チャット AI で開発するための CLI [tazuna](https://github.com/ishibashi0112/tazuna) と組んで使えますが、別のパッケージです。
-  tazuna は DB に接続しません。DB に接続するのは ashiato だけです。tazuna だけを導入する場合、この資料は要りません
+  tazuna は DB に接続しません。DB に接続するのは tazuna-db だけです。tazuna だけを導入する場合、この資料は要りません
 
 ## 1. 要約
 
@@ -17,7 +19,7 @@
 | AI が書いた SQL | 実行するのは `query` だけ。SELECT / WITH 以外の文が 1 つでもあれば 1 文も実行せず、さらに読み取り専用のトランザクション(SQL Server は必ずロールバックするトランザクション)の中で実行する(§4.2) |
 | 外部への通信 | DB への接続だけ。ツールがほかへデータを送ることはない。チャット AI に渡るのは、利用者が自分で貼ったものだけ(§3, §5) |
 | ポートの待ち受け | チャット向けの `schema` / `query` / `verify` は待ち受けない。`record` / `show` / `mcp` だけが 127.0.0.1 で待ち受ける(§2, §3) |
-| 依存パッケージ | package.json の実行時依存は無し。DB ドライバーと Playwright は、使う人が入れる任意の依存。画面の記録と表示のために rrweb と React を同梱(§6) |
+| 依存パッケージ | package.json の実行時依存は無し。DB ドライバーと Playwright は、使う人が入れる任意の依存。画面の記録と表示のために rrweb と React を同梱(§6)。`npx tazuna-db` で入る `tazuna-db` と旧名の `ashiato` は、@tazuna/db を呼ぶだけのパッケージ(§6) |
 | 起動する外部コマンド | クリップボード(PowerShell / pbcopy / xclip)と、証跡の PDF・画面キャプチャ用の Chrome / Edge。どれもシェルを通さない(§7) |
 
 ## 2. コマンドと、審査で見るところ
@@ -34,21 +36,21 @@
 | `query` | AI が書いた SELECT を実行し、結果をクリップボードへ | SELECT(§4.2 の検査つき) | なし | なし | `--out` を付けたときだけ |
 | `verify` | 人が操作するたびに変化を読み、手順ファイルの期待と照合 | テーブルを読む | なし | なし | `--out` / `--save-session` を付けたときだけ |
 | `tables` | テーブルの一覧 | カタログを読む | なし | なし | なし |
-| `record` | 操作ごとの変化を記録し、タイムライン画面で見せる | テーブルを読む | 127.0.0.1:4100(`--no-ui` で無し) | なし | `.ashiato/sessions/` |
+| `record` | 操作ごとの変化を記録し、タイムライン画面で見せる | テーブルを読む | 127.0.0.1:4100(`--no-ui` で無し) | なし | `.tazuna-db/sessions/` |
 | `show` | 保存した記録を画面で見る | なし | 127.0.0.1:4100 | なし | なし |
 | `export` | 記録を Excel / PDF の証跡にする | なし | なし | PDF・画面キャプチャのときだけ Chrome / Edge(§7) | 記録の隣 |
 | `codegen` | 記録から Playwright のテストを書く | なし | なし | なし | `.spec.ts` |
 | `checkpoint` / `steps` | 起動中の `record` に問い合わせる | なし | なし(記録サーバーへ接続) | なし | なし |
-| `mcp` | AI エージェント向けのサーバー(標準入出力) | テーブルを読む | 記録中は 127.0.0.1:4100(`--no-ui` で無し) | ツールによる | `.ashiato/` |
-| `pack`(0.3.0 から) | 画面の構成などをチャット向けにまとめる | カタログを読む | なし | Playwright で `--app` のページをたどる | `docs/ashiato/pack.md` |
-| `verify --auto`(0.3.0 から) | 手順ファイルの操作をブラウザで実行して照合 | テーブルを読む | なし | Playwright(§5.3) | `--login` のとき `.ashiato/login.json` |
+| `mcp` | AI エージェント向けのサーバー(標準入出力) | テーブルを読む | 記録中は 127.0.0.1:4100(`--no-ui` で無し) | ツールによる | `.tazuna-db/` |
+| `pack`(0.3.0 から) | 画面の構成などをチャット向けにまとめる | カタログを読む | なし | Playwright で `--app` のページをたどる | `docs/tazuna-db/pack.md` |
+| `verify --auto`(0.3.0 から) | 手順ファイルの操作をブラウザで実行して照合 | テーブルを読む | なし | Playwright(§5.3) | `--login` のとき `.tazuna-db/login.json` |
 | `export-tests`(0.3.0 から) | 手順ファイルを Playwright のテストにする | なし | なし | なし | `tests/e2e/` |
 
 ## 3. 外部への通信
 
-ashiato のコードが通信するのは次だけです。
+tazuna-db のコードが通信するのは次だけです。
 
-- **DB への接続**: 各 DB のドライバー(§6)を通して、`--db` か環境変数 `ASHIATO_DB_URL` で指定した DB にだけ接続する
+- **DB への接続**: 各 DB のドライバー(§6)を通して、`--db` か環境変数 `TAZUNA_DB_URL` で指定した DB にだけ接続する
 - **タイムライン画面のサーバー**(`record` / `show` / `mcp`): 127.0.0.1 でだけ待ち受ける(既定のポートは 4100)
   - Host ヘッダーが 127.0.0.1 / localhost 以外の要求は拒否する(DNS リバインディング対策)
   - 別のオリジンから受け付けるのは、アプリの開発用ページが操作を知らせる 2 つの送信(チェックポイントと画面リプレイ)だけで、その応答には記録の中身を入れない。ほかのサイトのページから記録を読むことはできない
@@ -62,7 +64,7 @@ ashiato のコードが通信するのは次だけです。
 確かめ方(ソースを取得して実行):
 
 ```sh
-grep -rnE "from ['\"](node:)?(https?|net|tls|dgram|dns|http2)['\"]|fetch\(" ashiato/packages/ashiato/src --include=*.ts | grep -v "/src/client/"
+grep -rnE "from ['\"](node:)?(https?|net|tls|dgram|dns|http2)['\"]|fetch\(" packages/db/src --include=*.ts | grep -v "/src/client/"
 ```
 
 `server/server.ts` の `node:http`(タイムライン画面のサーバー)、`cli/recording.ts` の型の読み込み、`agent/source.ts` の `fetch`(記録サーバーへの問い合わせ)だけが出ます。
@@ -72,12 +74,12 @@ grep -rnE "from ['\"](node:)?(https?|net|tls|dgram|dns|http2)['\"]|fetch\(" ashi
 
 ### 4.1 使う SQL
 
-- `schema` / `tables` / `record` / `verify` / `pack` が送る SQL は、ashiato のコードに書いた固定の SELECT です(カタログとテーブルの読み取り)。
+- `schema` / `tables` / `record` / `verify` / `pack` が送る SQL は、tazuna-db のコードに書いた固定の SELECT です(カタログとテーブルの読み取り)。
   手順ファイルに書かれた表名は、DB から読んだ一覧と照らし合わせるだけで、SQL の文には入れません
 - 大きなテーブルは、変わった部分だけを読み直すために、行のチェックサムを DB 側で計算する SELECT を使います
   (PostgreSQL の `xmin`、SQL Server の `rowversion` か `FOR JSON` + `HASHBYTES`、Oracle の `ORA_ROWSCN`、MySQL の `MD5`)。
   どれも通常の SELECT で、追加の権限や設定変更は要りません
-- `schema --data`(0.3.0 から)は、ashiato のコードが組み立てた集計の SELECT(件数・NULL の数・値の種類の数・最小と最大・文字数・区分の値ごとの件数・書式を調べるための値の一覧・見本の行・推定するつながりの照合)を、
+- `schema --data`(0.3.0 から)は、tazuna-db のコードが組み立てた集計の SELECT(件数・NULL の数・値の種類の数・最小と最大・文字数・区分の値ごとの件数・書式を調べるための値の一覧・見本の行・推定するつながりの照合)を、
   `query` と同じ読み取り専用の実行(§4.2 の 2.)で送ります。100 万行を超えるテーブルは先頭 10 万行だけを集計します(件数は全件)。
   表名・列名は DB のカタログから読んだものだけを、DB ごとの引用符で囲んで使います
 - AI(チャット)が書いた SQL を実行するのは `query` だけです(§4.2)
@@ -101,19 +103,19 @@ grep -rnE "from ['\"](node:)?(https?|net|tls|dgram|dns|http2)['\"]|fetch\(" ashi
 
 | DB | 例 |
 |---|---|
-| SQL Server | `GRANT SELECT ON SCHEMA::dbo TO ashiato`(または `db_datareader` ロール) |
-| Oracle | `GRANT READ ANY TABLE ON SCHEMA app TO ashiato`(23ai)、または `GRANT READ ANY TABLE TO ashiato` |
-| PostgreSQL | `ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA public GRANT SELECT ON TABLES TO ashiato`(または `pg_read_all_data` ロール) |
-| MySQL / MariaDB | `GRANT SELECT ON appdb.* TO 'ashiato'@'%'` |
+| SQL Server | `GRANT SELECT ON SCHEMA::dbo TO tazuna_ro`(または `db_datareader` ロール) |
+| Oracle | `GRANT READ ANY TABLE ON SCHEMA app TO tazuna_ro`(23ai)、または `GRANT READ ANY TABLE TO tazuna_ro` |
+| PostgreSQL | `ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA public GRANT SELECT ON TABLES TO tazuna_ro`(または `pg_read_all_data` ロール) |
+| MySQL / MariaDB | `GRANT SELECT ON appdb.* TO 'tazuna_ro'@'%'` |
 
-- 接続文字列(パスワードを含む)は、コマンド履歴に残らないよう環境変数 `ASHIATO_DB_URL` で渡すことを勧めます。記録ファイルには接続先を書きません(DB の種類だけ)
+- 接続文字列(パスワードを含む)は、コマンド履歴に残らないよう環境変数 `TAZUNA_DB_URL` で渡すことを勧めます。記録ファイルには接続先を書きません(DB の種類だけ)
 - 本番の DB には向けないでください。接続先を許可リストで止める仕組みは、まだありません(§9)
 
 ## 5. AI に渡るデータ
 
 ### 5.1 チャット AI(エージェントなし)
 
-ashiato はチャットに何も送りません。結果をクリップボードかファイルに出し、それを貼るかどうかは利用者が決めます。
+tazuna-db はチャットに何も送りません。結果をクリップボードかファイルに出し、それを貼るかどうかは利用者が決めます。
 
 | コマンド | 結果に入るもの | 行の値 |
 |---|---|---|
@@ -140,13 +142,17 @@ MCP サーバーの応答はエージェントの AI に渡ります。`--share-
   要素は画面に出ている名前(アクセシビリティ木の名前)で指し、CSS・XPath・JavaScript は書けません
 - 操作はアプリの画面を通るので、アプリが DB に書き込みます(それを照合するための機能です)。テスト用の DB で使ってください
 - 「開く:」は書かれた URL をそのまま開きます。`--app` と別のサイトも開けるので、実行の前に手順ファイルに目を通してください
-- `--login` で保存するログイン(`.ashiato/login.json`)には Cookie が入ります。バージョン管理に入れないでください
+- `--login` で保存するログイン(`.tazuna-db/login.json`)には Cookie が入ります。バージョン管理に入れないでください
 
 手動の `verify` は手順ファイルの文章を表示するだけで、何も実行しません。期待する DB の変化は SQL ではなく、照合にだけ使います。
 
 ## 6. 依存パッケージと同梱物
 
 - **実行時依存**: package.json の `dependencies` はありません。Node.js 22.5 以上の標準機能で動きます(SQLite は組み込みの `node:sqlite`)
+- **@tazuna/db を呼ぶだけのパッケージ**(0.4.0 から): どちらも依存は @tazuna/db だけで、中身は @tazuna/db のコマンドを同じ Node.js で起動する
+  40 行ほどの JavaScript(`compat/*/cli.js`。引数は配列のまま渡し、シェルを通さない)です
+  - `tazuna-db`: `npx tazuna-db ...` を、プロジェクトに入れずに打てるようにするもの。@tazuna/db と同じ版を同時に公開し、依存はその版ちょうど
+  - `ashiato`: 0.3.0 までの名前(0.4.0 で凍結し、npm で非推奨にする)。標準エラーに改名の 1 行を出してから呼ぶ。`ashiato/vite` / `ashiato/playwright` は @tazuna/db のものをそのまま返す
 - **任意の依存**(`peerDependencies`。使う機能の分だけ利用者が入れる)
 
 | パッケージ | 要る場面 | 備考 |
@@ -165,7 +171,7 @@ MCP サーバーの応答はエージェントの AI に渡ります。`--share-
 | `dist/capture.global.js` | rrweb の再生部分 | 証跡の画面キャプチャを撮るヘッドレスブラウザの中 |
 | `dist/ui/` | React 19.3.0・react-dom・scheduler・rrweb | タイムライン画面(`record` / `show` のサーバーが配る) |
 
-Node.js で動く部分(`dist/bin.js` などの CLI と各モジュール)は ashiato 自身のコードだけです。DB ドライバーと Playwright は、
+Node.js で動く部分(`dist/bin.js` などの CLI と各モジュール)は tazuna-db 自身のコードだけです。DB ドライバーと Playwright は、
 使うときに初めて読み込みます(`src/adapters/load.ts`、`src/chat/browser.ts`)。チャット向けの 3 コマンドは同梱物を実行しません。
 
 ## 7. 起動する外部コマンド
@@ -174,7 +180,7 @@ Node.js で動く部分(`dist/bin.js` などの CLI と各モジュール)は as
 
 - **クリップボード**(`src/chat/clipboard.ts`): Windows は PowerShell の `Set-Clipboard`(一時フォルダに UTF-8 のファイルを書いて読ませ、
   終わったら消す。結果に DB の値が入るため)、macOS は `pbcopy`、Linux は `xclip`。`--no-clip` で使わない
-- **Chrome / Edge**(`export` の PDF と画面キャプチャ。`src/export/browser.ts`): PC にある Chrome / Edge(`--browser` か `ASHIATO_BROWSER` で指定も可)を、
+- **Chrome / Edge**(`export` の PDF と画面キャプチャ。`src/export/browser.ts`): PC にある Chrome / Edge(`--browser` か `TAZUNA_DB_BROWSER` で指定も可)を、
   ヘッドレス・使い捨てのプロファイル(終わったら消す)・拡張機能と同期とバックグラウンド通信の無効化・localhost 以外へは届かない設定
   (存在しないプロキシと、名前解決の無効化)で起動する。操作はパイプ(`--remote-debugging-pipe`)で行い、ポートは開かない
 - **Playwright のブラウザ**(`pack` / `verify --auto` / `--login`、0.3.0 から): Playwright の Chromium があればそれ、無ければ PC の Chrome / Edge。
@@ -184,16 +190,16 @@ Node.js で動く部分(`dist/bin.js` などの CLI と各モジュール)は as
 
 | ファイル | 書くコマンド | 中身 |
 |---|---|---|
-| `.ashiato/sessions/*.json`(と隣の `.replay.ndjson`・`.video-<n>.webm`) | `record`・`mcp`・`verify --save-session` | 変わった行の値。画面リプレイ(入力値を含み得る。パスワード欄は伏せる)・画面録画 |
+| `.tazuna-db/sessions/*.json`(と隣の `.replay.ndjson`・`.video-<n>.webm`) | `record`・`mcp`・`verify --save-session` | 変わった行の値。画面リプレイ(入力値を含み得る。パスワード欄は伏せる)・画面録画 |
 | `docs/db/schema.md` | `schema` | テーブル定義(値なし。`--data` のときは §5.1 の値を含む) |
 | `--out` で指定した先 | `query`・`verify`・`schema` | 結果(`query` / `verify` は値を含む) |
 | 記録の隣の `.xlsx` / `.pdf` / `.html` | `export` | 変わった行の値・画面キャプチャ |
 | `.spec.ts` | `codegen`・`export-tests` | テストのコード。記録の値を含み得る(パスワード・トークンらしい列は値を書き写さない) |
-| `docs/ashiato/pack.md` | `pack` | 画面の構成(値は `…`) |
-| `.ashiato/login.json` | `--login` | ログインの Cookie |
-| `.ashiato/verify/*.md` | MCP の `verify_auto` | 照合の結果(値を含む) |
+| `docs/tazuna-db/pack.md` | `pack` | 画面の構成(値は `…`) |
+| `.tazuna-db/login.json` | `--login` | ログインの Cookie |
+| `.tazuna-db/verify/*.md` | MCP の `verify_auto` | 照合の結果(値を含む) |
 
-`.ashiato/` は `.gitignore` に入れてください。ほかに書くのは一時フォルダ(クリップボード用のファイル・ブラウザのプロファイル)だけで、使い終わったら消します。
+`.tazuna-db/` は `.gitignore` に入れてください(0.3.0 までに作った `.ashiato/` があり `.tazuna-db/` が無い間は、`.ashiato/` をそのまま使います。§10)。ほかに書くのは一時フォルダ(クリップボード用のファイル・ブラウザのプロファイル)だけで、使い終わったら消します。
 
 ## 9. まだ無いもの・制限
 
@@ -204,3 +210,19 @@ Node.js で動く部分(`dist/bin.js` などの CLI と各モジュール)は as
 - **`schema --data` の隠す列**(0.3.0 から): 列名とコメントの語で決めます。名前から分からない列(`COL01` に氏名を入れているなど)は、区分・範囲・見本に値が出ます。
   書いた `docs/db/schema.md` を読んでから渡し、足りなければ `docs/db/data-rules.json` の `hide` に足してください(コマンドの終わりに隠した列の数と、この確認の案内を出します)
 - **`schema --data` の負荷**: テーブルごとに集計の SELECT を数本送ります。100 万行を超えるテーブルは先頭 10 万行だけを読みますが、件数は全件を数えます。本番の DB には使わないでください
+
+## 10. 名前の変更(0.4.0、ashiato → @tazuna/db)
+
+組んで使う tazuna に名前をそろえました。0.3.0 までの名前は読み続けるので、ashiato で作った設定と記録はそのまま使えます。
+
+| 0.3.0 まで(ashiato) | 0.4.0 から | 旧名の扱い |
+|---|---|---|
+| npm の `ashiato` / コマンド `ashiato` | `@tazuna/db` / コマンド `tazuna-db`(`npx tazuna-db` 用に `tazuna-db` も公開) | `ashiato` は @tazuna/db を呼ぶだけのパッケージ(§6) |
+| 環境変数 `ASHIATO_DB_URL` / `ASHIATO_BROWSER` / `ASHIATO_RECORDER_URL` / `ASHIATO` | `TAZUNA_DB_URL` / `TAZUNA_DB_BROWSER` / `TAZUNA_DB_RECORDER_URL` / `TAZUNA_DB` | 新しい名前が無ければ旧名を読む |
+| `.ashiato/`(記録・ログイン・照合の結果) | `.tazuna-db/` | `.tazuna-db/` が無く `.ashiato/` があれば、`.ashiato/` を使い続ける(移さない) |
+| `docs/ashiato/pack.md` | `docs/tazuna-db/pack.md` | 前のファイルは残る(読まない) |
+| `ashiato/vite` / `ashiato/playwright`、`test.use({ ashiato })` | `@tazuna/db/vite` / `@tazuna/db/playwright`、`test.use({ tazunaDb })` | 旧名も動く |
+| 一時フォルダの接頭辞 `ashiato-` | `tazuna-db-` | |
+| SQL の別名(`ashiato_t` など。DB の監査ログに出るもの) | `tazuna_t` など | |
+
+記録ファイルの中の画面リプレイの印(`ashiato/key` など)は、前に記録したものも読めるよう名前を変えていません。
