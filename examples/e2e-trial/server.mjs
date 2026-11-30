@@ -1,4 +1,4 @@
-// The sample app from ashiato's browser test as a standalone dev server: the page in ./app, a JSON
+// The sample app from tazuna-db's browser test as a standalone dev server: the page in ./app, a JSON
 // API that writes a SQLite database (APP_DB, default ./app.db, recreated at start), port APP_PORT.
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, unlinkSync } from "node:fs";

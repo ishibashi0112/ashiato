@@ -8,7 +8,7 @@ importers:
 
   .: {}
 
-  packages/ashiato:
+  packages/db:
     devDependencies:
       '@playwright/test':
         specifier: 1.56.1

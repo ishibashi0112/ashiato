@@ -4,6 +4,6 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   base: "./",
-  build: { outDir: "../ashiato/dist/ui", emptyOutDir: true },
+  build: { outDir: "../db/dist/ui", emptyOutDir: true },
   server: { proxy: { "/api": "http://127.0.0.1:4100" } },
 });

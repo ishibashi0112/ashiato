@@ -1,5 +1,5 @@
 {
-  "name": "@ashiato/ui",
+  "name": "@tazuna/db-ui",
   "private": true,
   "type": "module",
   "scripts": {

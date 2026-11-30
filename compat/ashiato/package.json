@@ -1,0 +1,45 @@
+{
+  "name": "ashiato",
+  "version": "0.4.0",
+  "description": "ashiato は @tazuna/db に改名しました(コマンドは tazuna-db)。このパッケージは @tazuna/db を呼ぶだけです。Renamed to @tazuna/db.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ishibashi0112/ashiato.git",
+    "directory": "compat/ashiato"
+  },
+  "keywords": [
+    "tazuna"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "bin": {
+    "ashiato": "./cli.js"
+  },
+  "exports": {
+    ".": {
+      "import": { "types": "./index.d.ts", "default": "./index.js" },
+      "require": { "types": "./index.d.cts", "default": "./index.cjs" }
+    },
+    "./vite": {
+      "import": { "types": "./vite.d.ts", "default": "./vite.js" },
+      "require": { "types": "./vite.d.cts", "default": "./vite.cjs" }
+    },
+    "./playwright": {
+      "import": { "types": "./playwright.d.ts", "default": "./playwright.js" },
+      "require": { "types": "./playwright.d.cts", "default": "./playwright.cjs" }
+    }
+  },
+  "files": [
+    "cli.js",
+    "forward.js",
+    "index.*",
+    "vite.*",
+    "playwright.*"
+  ],
+  "dependencies": {
+    "@tazuna/db": "^0.4.0"
+  }
+}

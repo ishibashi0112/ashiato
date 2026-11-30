@@ -1,6 +1,6 @@
-# e2e × ashiato 試行(手元の PC で回す手順)
+# e2e × tazuna-db 試行(手元の PC で回す手順)
 
-tester-army/e2e の `agent.act`(自然文の手順を AI が実行)と ashiato の `watchDb`(DB の変化を SELECT だけで照合)を同じテストで使う試行です。
+tester-army/e2e の `agent.act`(自然文の手順を AI が実行)と tazuna-db の `watchDb`(DB の変化を SELECT だけで照合)を同じテストで使う試行です。
 結果は末尾に。結論は「ローカルの小さいモデルでは動くが遅く不安定。`verify --auto` の決め打ちの操作行を主にし、e2e は任意の出力形式の候補に留める」。
 
 ## 要るもの
@@ -12,7 +12,7 @@ tester-army/e2e の `agent.act`(自然文の手順を AI が実行)と ashiato �
 ## 手順
 ```sh
 cd examples/e2e-trial
-npm install            # e2e, @e2e-dev/web, ai, @ai-sdk/openai-compatible, vite, ashiato
+npm install            # e2e, @e2e-dev/web, ai, @ai-sdk/openai-compatible, vite, @tazuna/db
 npx playwright install chromium   # @e2e-dev/web が使う playwright-core 1.63 用(初回のみ)
 
 OLLAMA_CONTEXT_LENGTH=16384 ollama serve   # 別ターミナルで
@@ -43,7 +43,7 @@ Windows の PowerShell では `$env:LLM_MODEL="qwen3:4b"; npx e2e run ...`。
 | 注文(agent.act「品目にナットを選び、数量に 5 を入れて「注文」ボタンを押す」) | 4 回中 2 回合格 | 1〜2 | 56〜120 秒 |
 | 再生(2 回目以降) | 保存 合格 / 注文 合格 | 0 | 0.25 秒 / 0.37 秒(全体 6.5 秒) |
 
-- 注文が失敗するとき:4B のモデルが「ナット」の選択肢(`option`)を直接タップして(セレクトの `select` を使わず)15 秒待ちで止まる。1 回は「成功」と報告したのに、実際は別の品目(ボルト、item 3)の在庫が 40→35 になっていた。**これを ashiato の DB 照合が捕まえて NG にした**
+- 注文が失敗するとき:4B のモデルが「ナット」の選択肢(`option`)を直接タップして(セレクトの `select` を使わず)15 秒待ちで止まる。1 回は「成功」と報告したのに、実際は別の品目(ボルト、item 3)の在庫が 40→35 になっていた。**これを tazuna-db の DB 照合が捕まえて NG にした**
 - 時間の内訳:1 回のモデル呼び出しが 8〜20 秒、注文の最初の呼び出しだけ 40〜95 秒(2〜3.5 千トークン考え込む)
 - 文脈長 4096 のまま:最初の呼び出しが 103 秒かかって操作を返さず、両テストとも 120 秒で打ち切り
 - 文言の変更:なし(指示が曖昧なのではなく、モデルが道具を選び違えた)

@@ -1,8 +1,8 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { watchDb } from "ashiato";
+import { watchDb } from "@tazuna/db";
 
-// ashiato watches the app's database with SELECT only and checks what each step changed in it.
+// tazuna-db watches the app's database with SELECT only and checks what each step changed in it.
 const db = watchDb(`sqlite:${process.env.APP_DB ?? new URL("../app.db", import.meta.url).pathname}`, { ignoreColumns: ["updated_at"] });
 test.afterAll(() => db.close());
 

@@ -1,5 +1,5 @@
 {
-  "name": "ashiato-monorepo",
+  "name": "tazuna-db-monorepo",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
@@ -7,9 +7,9 @@
     "node": ">=22.5"
   },
   "scripts": {
-    "build": "pnpm --filter @ashiato/ui build && pnpm --filter ashiato build",
-    "test": "pnpm --filter ashiato test",
+    "build": "pnpm --filter @tazuna/db-ui build && pnpm --filter @tazuna/db build",
+    "test": "pnpm --filter @tazuna/db test",
     "typecheck": "pnpm -r typecheck",
-    "release": "pnpm --filter ashiato publish"
+    "release": "pnpm --filter @tazuna/db publish && npm publish ./compat/tazuna-db"
   }
 }
